@@ -1,0 +1,21 @@
+(A) g = 1/20, real Float64 seed at D = 10, unit steps to D = 60
+  D =  10  bits  164  dig Re   16.0  dig Im   13.7  Im E_D = -3.346640e-03
+  D =  20  bits  264  dig Re   34.4  dig Im   32.7  Im E_D = -3.346640e-03
+  D =  30  bits  364  dig Re   53.5  dig Im   51.8  Im E_D = -3.346640e-03
+  D =  40  bits  464  dig Re   72.7  dig Im   71.1  Im E_D = -3.346640e-03
+  D =  50  bits  564  dig Re   92.8  dig Im   89.9  Im E_D = -3.346640e-03
+  D =  60  bits  664  dig Re  111.5  dig Im  109.7  Im E_D = -3.346640e-03
+  61 s
+
+(B) g = 1/200
+  real seed at D = 10: sequence ends at D = 31 (Newton fails beyond)
+  D =  10  bits  164  dig Re   19.3  dig Im   -0.0  Im E_D =  0.000000e+00
+  D =  20  bits  264  dig Re   28.2  dig Im   -0.0  Im E_D =  0.000000e+00
+  D =  30  bits  364  dig Re   28.0  dig Im   -0.0  Im E_D =  0.000000e+00
+  D =  31  bits  374  dig Re   28.0  dig Im   -0.0  Im E_D =  0.000000e+00
+  accurate complex seed at D = 36:
+  D =  40  bits  464  dig Re   73.7  dig Im   44.9  Im E_D = -1.232180e-28
+  D =  50  bits  564  dig Re   90.2  dig Im   62.5  Im E_D = -1.232180e-28
+  D =  60  bits  664  dig Re  108.7  dig Im   80.2  Im E_D = -1.232180e-28
+  D =  70  bits  764  dig Re  125.8  dig Im   99.1  Im E_D = -1.232180e-28
+  76 s
