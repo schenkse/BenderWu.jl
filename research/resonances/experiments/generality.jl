@@ -5,6 +5,11 @@
 #      window α ∈ (-π/2, 0); cross-checked with a Dirichlet condition on the ray
 #      arg x = π/8 beyond the barrier, and (validation only) with the one-bounce
 #      formula Im E₀ ≈ -√(2/π) (2g)^{-1/4} exp(-π/(4√(2g))).
+#  (3) Asymmetric quartic V = x²/2 + λx³ - g x⁴ (Casoratian): the λx³ term adds
+#      ∓iκx², κ = λ/(2√(2g)), to the WKB exponents at the two escape
+#      directions. With b = |β| e^{-iπ/3} the selection gap is (3/4)|β| - √3 κ,
+#      so |β| must exceed (4/√3) κ. Cross-checked with a two-point Dirichlet
+#      condition on the complex-scaled line, which does not depend on β.
 include(joinpath(@__DIR__, "..", "Resonances.jl"))
 using .Resonances, BenderWu, Printf
 
@@ -47,4 +52,17 @@ setprecision(1024) do
     f = (E, N, β) -> termination(pot, E; N, β)
     Eref = newton(E -> f(E, 1600, cis(-big(π) / 4)), bw_seed(pot, 0; maxorder = 40))[1]
     window_scan(pot, f, (-120, -100, -90, -80, -45, -10, 10), Eref)
+
+    println("\n(3) Asymmetric quartic V = x²/2 + λx³ - g x⁴, λ = 1/5, g = 1/50 (κ = 0.5, need |β| > 1.15)")
+    pot = Potential([1//2, 1//5, -1//50])
+    R = 3 / sqrt(2 * big(1) / 50)
+    pts = (-R * cis(big(π) / 6), R * cis(big(π) / 6))
+    Ed = newton(E -> dirichlet(pot, E; points = pts, N = 6000, β = cis(-big(π) / 3)),
+                bw_seed(pot, 0; maxorder = 30); maxiter = 300)[1]
+    @printf("    two-point Dirichlet, R√(2g) = 3: E = %.15f %+.12ei\n", real(Ed), imag(Ed))
+    for s in (1, 2, 3)
+        Es = [newton(E -> casoratian(pot, E; N, β = s * cis(-big(π) / 3)), Ed; maxiter = 300)[1]
+              for N in (800, 1600)]
+        @printf("    |β| = %d:  |E - E_Dir| at N = 800, 1600:  %.1e  %.1e\n", s, abs(Es[1] - Ed), abs(Es[2] - Ed))
+    end
 end

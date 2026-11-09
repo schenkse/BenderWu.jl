@@ -1,0 +1,26 @@
+BW coefficients ε_k (coefficient of g^k):
+  1//2, -3//4, -21//8, -333//16, -30885//128, -916731//256, -65518401//1024
+
+resonance window, α = -π/4, target ε_k:  max_k |e_{N,k} - target_k| / |target_k| and max_k |Im e_{N,k}|, k = 0:6
+  N =   40   rel. dev. 9.84e-01   max |Im| 4.25e+04   e_N = [0.5, -0.750037, -2.62416, -20.6218, …]
+  N =   80   rel. dev. 4.53e-04   max |Im| 3.81e+00   e_N = [0.5, -0.75, -2.625, -20.8125, …]
+  N =  160   rel. dev. 7.22e-15   max |Im| 4.41e-10   e_N = [0.5, -0.75, -2.625, -20.8125, …]
+  N =  320   rel. dev. 2.12e-41   max |Im| 1.36e-36   e_N = [0.5, -0.75, -2.625, -20.8125, …]
+
+anti-resonance window, α = +π/4, target ε_k:  max_k |e_{N,k} - target_k| / |target_k| and max_k |Im e_{N,k}|, k = 0:6
+  N =   40   rel. dev. 9.84e-01   max |Im| 4.25e+04   e_N = [0.5, -0.750037, -2.62416, -20.6218, …]
+  N =   80   rel. dev. 4.53e-04   max |Im| 3.81e+00   e_N = [0.5, -0.75, -2.625, -20.8125, …]
+  N =  160   rel. dev. 7.22e-15   max |Im| 4.41e-10   e_N = [0.5, -0.75, -2.625, -20.8125, …]
+  N =  320   rel. dev. 2.12e-41   max |Im| 1.36e-36   e_N = [0.5, -0.75, -2.625, -20.8125, …]
+
+real Gaussian, α = 0, target ε_k:  max_k |e_{N,k} - target_k| / |target_k| and max_k |Im e_{N,k}|, k = 0:6
+  N =   40   rel. dev. 6.56e-151   max |Im| 0.00e+00   e_N = [0.5, -0.75, -2.625, -20.8125, …]
+  N =   80   rel. dev. 1.06e-147   max |Im| 0.00e+00   e_N = [0.5, -0.75, -2.625, -20.8125, …]
+  N =  160   rel. dev. 6.25e-145   max |Im| 0.00e+00   e_N = [0.5, -0.75, -2.625, -20.8125, …]
+  N =  320   rel. dev. 6.76e-142   max |Im| 0.00e+00   e_N = [0.5, -0.75, -2.625, -20.8125, …]
+
+-E_AHO window, α = π, target -(-1)^k ε_k:  max_k |e_{N,k} - target_k| / |target_k| and max_k |Im e_{N,k}|, k = 0:6
+  N =   40   rel. dev. 6.56e-151   max |Im| 2.42e-299   e_N = [-0.5, -0.75, 2.625, -20.8125, …]
+  N =   80   rel. dev. 1.06e-147   max |Im| 9.18e-296   e_N = [-0.5, -0.75, 2.625, -20.8125, …]
+  N =  160   rel. dev. 6.25e-145   max |Im| 7.66e-293   e_N = [-0.5, -0.75, 2.625, -20.8125, …]
+  N =  320   rel. dev. 6.76e-142   max |Im| 3.96e-289   e_N = [-0.5, -0.75, 2.625, -20.8125, …]
