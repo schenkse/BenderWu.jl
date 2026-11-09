@@ -10,6 +10,8 @@
 #      directions. With b = |β| e^{-iπ/3} the selection gap is (3/4)|β| - √3 κ,
 #      so |β| must exceed (4/√3) κ. Cross-checked with a two-point Dirichlet
 #      condition on the complex-scaled line, which does not depend on β.
+#  (4) Precision loss of the Casoratian (cubic, g = 0.1): correct digits versus
+#      working precision and N, against a 2048-bit, N = 3200 reference.
 include(joinpath(@__DIR__, "..", "Resonances.jl"))
 using .Resonances, BenderWu, Printf
 
@@ -65,4 +67,21 @@ setprecision(1024) do
               for N in (800, 1600)]
         @printf("    |β| = %d:  |E - E_Dir| at N = 800, 1600:  %.1e  %.1e\n", s, abs(Es[1] - Ed), abs(Es[2] - Ed))
     end
+end
+
+println("\n(4) Cubic g = 0.1, Casoratian with β = e^{-iπ/5}: correct digits of (Re E, Im E)")
+pot = Potential([1//2, -1//10])
+Eref = setprecision(2048) do
+    newton(E -> casoratian(pot, E; N = 3200, β = cis(-big(π) / 5)), bw_seed(pot, 0); maxiter = 300)[1]
+end
+dig(a, b) = max(0, floor(Int, -log10(abs(a - b) / abs(b))))
+println("    bits   N=400       N=800       N=1600      (digits available: bits·log10(2))")
+for prec in (256, 384, 512, 768, 1024)
+    row = setprecision(prec) do
+        map((400, 800, 1600)) do N
+            E = newton(E -> casoratian(pot, E; N, β = cis(-big(π) / 5)), bw_seed(pot, 0); maxiter = 300)[1]
+            @sprintf("%3d/%3d", dig(real(E), real(Eref)), dig(imag(E), imag(Eref)))
+        end
+    end
+    @printf("    %4d   %s     %s     %s     %d\n", prec, row..., floor(Int, prec * log10(2)))
 end

@@ -37,8 +37,7 @@ for (g, prec, Ns) in cases
     end
     r = -imag(Eref) / asym(g)
     push!(summary, (g, Eref, r))
-    println("  Re E = ", round(real(Eref); sigdigits = 40))
-    println("  Im E = ", round(imag(Eref); sigdigits = 40))
+    @printf("  Re E = % .40e\n  Im E = % .40e\n", real(Eref), imag(Eref))
     @printf("  -Im E / (sqrt(2/(πg)) e^{-1/(3g)}) = %.12f\n\n", r)
 end
 
@@ -47,11 +46,13 @@ println("   g        R(g)              (R-1)/g")
 for (g, _, r) in summary
     @printf("  %-7s  %.12f   %.6f\n", g, r, (r - 1) / g)
 end
-# Polynomial fit R = 1 + c1 g + c2 g² + c3 g³ through the four smallest couplings.
+# Polynomial fits R = 1 + c1 g + c2 g² + ... through the smallest couplings.
+# Literature (Jentschura, Surzhykov, Zinn-Justin, Ann. Phys. 325, 1135 (2010),
+# Eq. (4.13), converted to this sign convention): c1 = -95/24, c2 = -13259/1152.
 small = sort(summary; by = first)[1:4]
-A = [BigFloat(g)^j for (g, _, _) in small, j in 1:3]
 y = [r - 1 for (_, _, r) in small]
-c = A[1:3, :] \ y[1:3]
+c3 = [BigFloat(g)^j for (g, _, _) in small[1:3], j in 1:3] \ y[1:3]
 c4 = [BigFloat(g)^j for (g, _, _) in small, j in 1:4] \ y
-@printf("fit c1 (3 pts) = %.6f, (4 pts, cubic) = %.6f;  -95/24 = %.6f\n",
-        c[1], c4[1], -95/24)
+@printf("fit through 3 points: c1 = %.6f  c2 = %.3f\n", c3[1], c3[2])
+@printf("fit through 4 points: c1 = %.6f  c2 = %.3f\n", c4[1], c4[2])
+@printf("literature:           c1 = %.6f  c2 = %.3f\n", -95/24, -13259/1152)
