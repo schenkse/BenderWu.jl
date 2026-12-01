@@ -147,12 +147,12 @@ end
 
     @testset "Potential owns its coefficients" begin
         src = [0.5, 0.0, 1.0]
-        pot = Potential(src)
-        @test pot.vcoeffs !== src
+        pot_owned = Potential(src)
+        @test pot_owned.vcoeffs !== src
         src[1] = 2.0
         src[3] = 5.0
-        @test ε_l(pot, 0, 2) == 0.75
-        @test pot.ω == 1.0
+        @test ε_l(pot_owned, 0, 2) == 0.75
+        @test pot_owned.ω == 1.0
         # AbstractVector inputs (views, ranges) are collected into a Vector.
         v = @view src[1:end]
         pot_v = Potential(v)
@@ -647,13 +647,13 @@ end
         ]
         maxorder = 12
         for vc in pots, ν in 0:3
-            pot = Potential(vc)
-            Akl, ε = initialize_Akl_eps(pot, ν, maxorder)
+            pot_vc = Potential(vc)
+            Akl, ε = initialize_Akl_eps(pot_vc, ν, maxorder)
             fill!(Akl, 7//1); fill!(ε, 7//1)
-            fill_Akl!(Akl, ε, pot, ν, maxorder)
-            @test all(Akl[k+1, l+1] == A_kl(pot, ν, k, l)
+            fill_Akl!(Akl, ε, pot_vc, ν, maxorder)
+            @test all(Akl[k+1, l+1] == A_kl(pot_vc, ν, k, l)
                       for k in 0:size(Akl, 1)-1, l in 0:maxorder)
-            @test all(ε[l+1] == ε_l(pot, ν, l) for l in 0:maxorder)
+            @test all(ε[l+1] == ε_l(pot_vc, ν, l) for l in 0:maxorder)
         end
     end
 
@@ -664,5 +664,8 @@ end
         # deps, strictly-more-specific Potential constructors).
         Aqua.test_all(BenderWu)
     end
+
+    # Nested testsets share this scope: assigning `pot` inside one rebinds the fixture.
+    @test pot.vcoeffs == [0.5, 0.0, 1.0] && eltype(pot.vcoeffs) == Float64
 
 end
