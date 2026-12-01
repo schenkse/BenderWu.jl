@@ -133,6 +133,18 @@ end
         @test_throws ArgumentError Potential([1e308, 0.0, 1.0])
     end
 
+    @testset "Abstract coefficient eltypes are rejected" begin
+        # Issue #18: abstract eltypes bypass Rational{BigInt} promotion and
+        # BigFloat context binding, so the constructor rejects them.
+        @test_throws ArgumentError Potential(Real[1//2, 0, 1])
+        @test_throws ArgumentError Potential(Rational[1//2, 0//1, 1//1])
+        @test_throws ArgumentError Potential(Real[BigFloat(1)/2, BigFloat(0), BigFloat(1)])
+        @test_throws ArgumentError Potential(Pair{Int,Real}[2 => 1//2, 4 => 1])
+        # Mixed literals promote to a concrete eltype and still work.
+        @test eltype(Potential([1//2, 0, 1]).vcoeffs) == Rational{BigInt}
+        @test eltype(Potential([2 => 1//2, 4 => 1]).vcoeffs) == Rational{BigInt}
+    end
+
     @testset "Potential owns its coefficients" begin
         src = [0.5, 0.0, 1.0]
         pot = Potential(src)
@@ -230,6 +242,22 @@ end
             # k > K_l^(ν) vanishes.
             @test A_kl(pot, ν, max_k(pot, ν, 2) + 1, 2) == 0.0
         end
+    end
+
+    @testset "Negative levels and orders are rejected" begin
+        # Issue #20: public queries validate ν and orders before any shortcut.
+        # A_kl keeps accepting negative k and l (see "A_kl boundary values").
+        @test_throws ArgumentError ε_l(pot, -1, 0)
+        @test_throws ArgumentError ε_l(pot, 0, -2)
+        @test_throws ArgumentError ε_l(pot, 0, -1)
+        @test_throws ArgumentError A_kl(pot, -1, 0, 0)
+        @test_throws ArgumentError max_k(pot, -1, 2)
+        @test_throws ArgumentError max_k(pot, 0, -2)
+        for order in (-1, -2, -4)
+            @test_throws ArgumentError find_epoly(order, pot)
+        end
+        @test max_k(pot, 0, 0) == 0
+        @test find_epoly(0, pot) ≈ [0.5, 1.0]
     end
 
     @testset "BW recursion index l=2 vanishes for sextic/octic" begin
@@ -340,6 +368,21 @@ end
         setprecision(256) do
             @test ε_l(pot, 0, 2) ≈ 3/4
         end
+    end
+
+    @testset "find_epoly checks the BigFloat context at odd orders" begin
+        # Issue #21: the odd-order zero shortcut must not skip the context check.
+        pot_64 = setprecision(() -> Potential(BigFloat.([0.5, 0.0, 1.0])), 64)
+        setprecision(256) do
+            @test_throws ArgumentError find_epoly(3, pot_64)
+        end
+        pot_bf = Potential(BigFloat.([0.5, 0.0, 1.0]))
+        setrounding(BigFloat, RoundUp) do
+            @test_throws ArgumentError find_epoly(3, pot_bf)
+        end
+        e3 = setprecision(() -> find_epoly(3, pot_64), 64)
+        @test e3 == zeros(BigFloat, 3)
+        @test eltype(e3) == BigFloat
     end
 
     @testset "ε_l memoization: repeated calls hit the cache" begin
