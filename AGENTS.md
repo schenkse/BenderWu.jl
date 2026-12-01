@@ -40,6 +40,7 @@ All code lives in `src/BenderWu.jl`. The algorithm computes perturbative correct
   - The first coefficient sets $\omega = \sqrt{2 \cdot \text{vcoeffs}[1]}$
 - **`ν`** — quantum number (energy level index, 0-based)
 - **`l`** — perturbation order (only even orders contribute; odd orders return zero)
+- Public queries reject negative `ν` and orders with an `ArgumentError` (`_check_level`, `_check_order`). `A_kl` accepts negative `k` and `l` and returns zero: the recurrence relies on these boundary values.
 
 ### Precision and numeric types
 

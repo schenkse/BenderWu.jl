@@ -244,6 +244,22 @@ end
         end
     end
 
+    @testset "Negative levels and orders are rejected" begin
+        # Issue #20: public queries validate ν and orders before any shortcut.
+        # A_kl keeps accepting negative k and l (see "A_kl boundary values").
+        @test_throws ArgumentError ε_l(pot, -1, 0)
+        @test_throws ArgumentError ε_l(pot, 0, -2)
+        @test_throws ArgumentError ε_l(pot, 0, -1)
+        @test_throws ArgumentError A_kl(pot, -1, 0, 0)
+        @test_throws ArgumentError max_k(pot, -1, 2)
+        @test_throws ArgumentError max_k(pot, 0, -2)
+        for order in (-1, -2, -4)
+            @test_throws ArgumentError find_epoly(order, pot)
+        end
+        @test max_k(pot, 0, 0) == 0
+        @test find_epoly(0, pot) ≈ [0.5, 1.0]
+    end
+
     @testset "BW recursion index l=2 vanishes for sextic/octic" begin
         # l is the BW recursion index, not the physical perturbation order.
         # With a single anharmonic monomial x^p, L = p-2 and ε_l = 0 whenever

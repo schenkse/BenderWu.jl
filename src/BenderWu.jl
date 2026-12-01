@@ -149,6 +149,16 @@ function clear_cache!(pot::Potential)
     return pot
 end
 
+# Domain checks for public queries: quantum numbers ν and orders l are nonnegative.
+function _check_level(ν::Int)
+    ν < 0 && throw(ArgumentError("quantum number ν must be non-negative, got $ν"))
+    return nothing
+end
+function _check_order(l::Int)
+    l < 0 && throw(ArgumentError("perturbation order must be non-negative, got $l"))
+    return nothing
+end
+
 """
     max_k(pot, ν, l)
 
@@ -156,9 +166,11 @@ Return the maximum k-index K_l^(ν) at perturbation order `l` for quantum number
 
 K_l^(ν) bounds the support of the wave function coefficients A_{k,l}^(ν): all
 coefficients with k > K_l^(ν) vanish. This bound depends on the degree of the
-leading perturbation term in `pot`.
+leading perturbation term in `pot`. Throws `ArgumentError` for negative `ν` or `l`.
 """
 function max_k(pot::Potential, ν::Int, l::Int)
+    _check_level(ν)
+    _check_order(l)
     vcoeffs = pot.vcoeffs
     L = findfirst(!iszero, @view vcoeffs[2:end])
     # Pure harmonic oscillator: no perturbation terms, all higher-order
@@ -249,12 +261,16 @@ in the harmonic oscillator basis, at perturbation order `l`. They satisfy a
 recursive relation coupling different orders and indices; results are cached
 inside `pot`.
 
+Throws `ArgumentError` for negative `ν`. Negative `k` and `l` are valid
+boundary arguments of the recurrence.
+
 Boundary conditions:
 - Returns `zero` for k < 0, l < 0, or k > K_l^(ν)
 - Returns `one` for k == ν, l == 0 (normalisation)
 """
 function A_kl(pot::Potential{T}, ν::Int, k::Int, l::Int) where T
     _check_context(pot)
+    _check_level(ν)
     # Cheap boundary cases — not worth caching
     if k < 0 || l < 0 return zero(T) end
     if k > ν && iszero(l) return zero(T) end
@@ -281,7 +297,7 @@ perturbation order `l`.
 
 Odd orders vanish identically. Order l=0 returns the unperturbed harmonic
 energy ω·(ν + 1/2), where ω = √(2·vcoeffs[1]). Results for even orders are
-cached inside `pot`.
+cached inside `pot`. Throws `ArgumentError` for negative `ν` or `l`.
 
 # `l` is the BW recursion index, not the physical perturbation order
 
@@ -310,6 +326,8 @@ See the "Energy corrections" section of the README for worked examples.
 """
 function ε_l(pot::Potential{T}, ν::Int, l::Int) where T
     _check_context(pot)
+    _check_level(ν)
+    _check_order(l)
     # Cheap boundary cases — not worth caching
     if isodd(l) return zero(T) end
     ω = pot.ω
@@ -327,8 +345,8 @@ end
 # entries. `max_k` is nondecreasing in `l` once floored at ν, so the size at the
 # highest order covers every lower one.
 function _buffer_size(pot::Potential, ν::Int, l::Int)
-    ν < 0 && throw(ArgumentError("quantum number ν must be non-negative, got $ν"))
-    l < 0 && throw(ArgumentError("perturbation order must be non-negative, got $l"))
+    _check_level(ν)
+    _check_order(l)
     # max(ν, …): pure harmonic potentials have max_k = 0 for l > 0, but the
     # boundary condition still writes Akl[ν+1, 1].
     # +3: one for the 1-based offset, two for the A(k+2, l) read at k = K_l.
@@ -472,6 +490,7 @@ the monomial basis. Compared to a Vandermonde solve this is O(n²) instead of
 O(n³), and exact in rational arithmetic.
 
 Returns a zero vector for odd `order` (all odd-order corrections vanish).
+Throws `ArgumentError` for negative `order`.
 The element type matches `eltype(pot.vcoeffs)`; see Accuracy below before
 using floating-point potentials at high order.
 
@@ -502,6 +521,7 @@ evaluate_epoly(3, epoly)            # energy correction at ν = 3
 ```
 """
 function find_epoly(order::Int, pot::Potential)
+    _check_order(order)
     T = eltype(pot.vcoeffs)
     if isodd(order)
         # Size matches the even-order layout (order ÷ 2 + 2) so callers can
