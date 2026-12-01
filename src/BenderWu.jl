@@ -45,7 +45,7 @@ cached value. Construct a new `Potential` for a different polynomial.
 
 A `BigFloat` potential is bound to the precision and rounding mode active when
 it was constructed: `ω`, cached values and new computations all use that
-context. Calling `A_kl`, `ε_l` or `fill_Akl!` under a different
+context. Calling `A_kl`, `ε_l`, `fill_Akl!` or `find_epoly` under a different
 `precision(BigFloat)` or `rounding(BigFloat)` throws an `ArgumentError`. To get
 more digits, construct a new `Potential` inside `setprecision(n) do … end`.
 
@@ -510,8 +510,8 @@ though evaluating them at integer ν still reproduces ε_l. For
 - Use `Float64` only at low orders.
 
 A `BigFloat` potential is bound to its construction precision and rounding
-mode. After changing either, build a new `Potential` inside the target
-context. Calling [`clear_cache!`](@ref) does not change this binding.
+mode, at every `order`. After changing either, build a new `Potential` inside
+the target context. Calling [`clear_cache!`](@ref) does not change this binding.
 
 # Example
 ```julia
@@ -522,6 +522,7 @@ evaluate_epoly(3, epoly)            # energy correction at ν = 3
 """
 function find_epoly(order::Int, pot::Potential)
     _check_order(order)
+    _check_context(pot)
     T = eltype(pot.vcoeffs)
     if isodd(order)
         # Size matches the even-order layout (order ÷ 2 + 2) so callers can

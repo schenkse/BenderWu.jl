@@ -370,6 +370,21 @@ end
         end
     end
 
+    @testset "find_epoly checks the BigFloat context at odd orders" begin
+        # Issue #21: the odd-order zero shortcut must not skip the context check.
+        pot_64 = setprecision(() -> Potential(BigFloat.([0.5, 0.0, 1.0])), 64)
+        setprecision(256) do
+            @test_throws ArgumentError find_epoly(3, pot_64)
+        end
+        pot_bf = Potential(BigFloat.([0.5, 0.0, 1.0]))
+        setrounding(BigFloat, RoundUp) do
+            @test_throws ArgumentError find_epoly(3, pot_bf)
+        end
+        e3 = setprecision(() -> find_epoly(3, pot_64), 64)
+        @test e3 == zeros(BigFloat, 3)
+        @test eltype(e3) == BigFloat
+    end
+
     @testset "ε_l memoization: repeated calls hit the cache" begin
         # Reaches into the private _εl_cache to assert the memoization
         # contract: calling ε_l with identical arguments must not grow the
