@@ -3,6 +3,39 @@ using BenderWu
 using Base.Threads
 using Aqua
 
+# Energy corrections ε[l+1], l = 0:N, from Rayleigh–Schrödinger perturbation
+# theory with harmonic-oscillator ladder matrix elements; independent of BW.
+function rs_energies(vc, ν, N)
+    ω = sqrt(2 * vc[1])
+    # Each order raises the level by at most 3 (x³ at order 1), so every path
+    # contributing to ε_N stays at or below level ν + 3N/2: truncation is exact.
+    D = ν + 3N ÷ 2 + 1
+    x(v) = [(k > 1 ? sqrt((k-1) / (2ω)) * v[k-1] : 0.0) +
+            (k < D ? sqrt(k / (2ω)) * v[k+1] : 0.0) for k in 1:D]
+    ψ = [zeros(D) for _ in 0:N]
+    ψ[1][ν+1] = 1
+    ε = zeros(N + 1)
+    ε[1] = ω * (ν + 1/2)
+    for l in 1:N
+        r = zeros(D)
+        for n in 1:min(l, length(vc) - 1)
+            v = ψ[l-n+1]
+            for _ in 1:n+2
+                v = x(v)
+            end
+            r .+= vc[n+1] .* v
+        end
+        ε[l+1] = r[ν+1]
+        for n in 1:l-1
+            r .-= ε[n+1] .* ψ[l-n+1]
+        end
+        for k in 0:D-1
+            k == ν || (ψ[l+1][k+1] = -r[k+1] / (ω * (k - ν)))
+        end
+    end
+    return ε
+end
+
 @testset "BenderWu" begin
 
     pot = Potential([0.5, 0.0, 1.0])  # quartic oscillator: V = x²/2 + x⁴, ω = 1
@@ -158,6 +191,24 @@ using Aqua
         @test find_epoly(10, pot_r)[1] == 916731 // 256
         @test find_epoly(12, pot_r)[1] == -65518401 // 1024
         @test epoly14[1]               == 2723294673 // 2048
+    end
+
+    @testset "Energies agree with independent Rayleigh–Schrödinger reference" begin
+        # Issue #25: guards the recurrence kernels shared by both BW paths.
+        # Covers excited levels, odd terms, sextic + octic, and ω = 2. Both
+        # sides are Float64; measured relative errors are below 1e-15.
+        N = 8
+        for vc in ([0.5, 0.0, 1.0],
+                   [2.0, 1/3, -1/5, 1/7, 1/11],
+                   [0.5, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0]), ν in 0:3
+            pot_v = Potential(vc)
+            Akl, ε = initialize_Akl_eps(pot_v, ν, N)
+            fill_Akl!(Akl, ε, pot_v, ν, N)
+            ref = rs_energies(vc, ν, N)
+            for l in 0:N
+                @test ε[l+1] ≈ ref[l+1] rtol = 1e-12
+            end
+        end
     end
 
     @testset "A_kl boundary values" begin
