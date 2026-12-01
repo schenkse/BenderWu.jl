@@ -24,9 +24,12 @@ The Hamiltonian is H = -½∂ₓ² + V(x), where V(x) = Σ vcoeffs[n] · xⁿ⁺
 
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/schenkse/BenderWu.jl")
+Pkg.add(url="https://github.com/schenkse/BenderWu.jl", rev="stable")
 using BenderWu
 ```
+
+The `stable` branch points at the latest tagged release, so `Pkg.update()` moves you to each new release and never to untagged development commits.
+To pin one exact release instead, pass its tag, e.g. `rev="v1.0.6"`. Pinned installs do not change on `Pkg.update()`.
 
 ### Clone for development
 

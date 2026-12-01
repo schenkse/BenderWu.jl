@@ -55,4 +55,14 @@ The release workflow reruns CI, verifies that the tag matches `Project.toml`, an
 It creates a draft GitHub release for you to review and publish.
 GitHub supplies the source archives; this Julia package has no separate build artifacts.
 
+After publishing the release, fast-forward the `stable` branch to the tag:
+
+```bash
+git push origin vX.Y.Z:stable
+```
+
+Users who installed with `rev="stable"` receive the release on their next `Pkg.update()`.
+Never force-push `stable`: a plain push only fast-forwards, so a wrong tag cannot move users backwards.
+The push is manual because the Actions token cannot move a branch across commits that change workflow files.
+
 After a release, bump `Project.toml` to the next development version, such as `1.0.7-DEV`, through another pull request.
