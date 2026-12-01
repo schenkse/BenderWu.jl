@@ -22,10 +22,11 @@ Run the tests locally before requesting review:
 julia --project=. --threads=2 -e 'using Pkg; Pkg.test()'
 ```
 
-CI runs on branch pushes and pull requests into `main`.
-It runs the package tests, including Aqua checks, on the latest stable Julia version and LTS across Linux, macOS, and Windows.
-Julia nightly runs on Linux and is allowed to fail.
-The `gates` check passes when all supported Julia jobs pass.
+CI runs on pull requests into `main` and on pushes to `main`.
+Open a draft pull request to run CI on a branch.
+It runs the package tests, including Aqua checks, on the latest stable Julia version and LTS on Linux.
+Julia nightly also runs and is allowed to fail.
+The `gates` check passes when the stable and LTS jobs pass.
 GitHub requires a pull request, an up-to-date branch, and passing `gates` before merging into `main`, including for admins.
 Reviewer approval is optional.
 Benchmarks remain a manual task.
