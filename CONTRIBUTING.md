@@ -37,6 +37,8 @@ After merging, start the next feature from `main` on a new branch.
 
 Prepare releases through a pull request into `main`.
 Set `version` in `Project.toml` to the release version without the `-DEV` suffix and add `.github/release-notes/vX.Y.Z.md` with the user-facing changes.
+Name the branch `release/vX.Y.Z` and title the pull request `chore: release vX.Y.Z`.
+Follow the structure of the most recent release notes in `.github/release-notes/`.
 Merge the release pull request, then tag that commit on `main`:
 
 ```bash
