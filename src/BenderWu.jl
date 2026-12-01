@@ -208,14 +208,15 @@ end
     # When k > ν and l > 0, the n == l term would call ε_l(ν, l), which itself
     # depends on A(ν+2, l) — still being computed in the recursive path. The
     # term vanishes anyway since A(k, 0) = 0 for k > ν, so omitting it is both
-    # correct and circular-call-safe. (Same logic the iterative path expresses
-    # as `for n = 1:l-1` in Step 1.)
+    # correct and circular-call-safe.
     n_eps_max = (k > ν && l > 0) ? l - 1 : l
-    for n = 1:n_eps_max
+    # Odd-order energy corrections vanish identically (see `ε_l`), so only even
+    # n contribute to the energy convolution.
+    for n = 2:2:n_eps_max
         Akl += 2 * getε(n) * getA(k, l-n)
     end
-    for n = 1:l
-        n+1 > length(vcoeffs) && continue
+    # vcoeffs[n+1] is the coefficient of x^(n+2); stop at the polynomial degree.
+    for n = 1:min(l, length(vcoeffs)-1)
         iszero(vcoeffs[n+1]) && continue
         Akl += -2 * vcoeffs[n+1] * getA(k-n-2, l-n)
     end
@@ -225,8 +226,7 @@ end
 @inline function _eps_update(getA::FA, vcoeffs::Vector{T},
                               ν::Int, l::Int) where {FA, T}
     ε = -(ν+2) * (ν+1) ÷ 2 * getA(ν+2, l)
-    for n = 1:l
-        n+1 > length(vcoeffs) && continue
+    for n = 1:min(l, length(vcoeffs)-1)
         iszero(vcoeffs[n+1]) && continue
         ε += vcoeffs[n+1] * getA(ν-n-2, l-n)
     end
