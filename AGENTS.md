@@ -102,3 +102,9 @@ Rules:
 * Do not commit, amend, rebase, squash, or force-push unless explicitly requested.
 * Do not commit in plans. Plans stop at written-and-verified.
 * Do not add `Co-authored-by` or other AI-attribution trailers unless explicitly required by the repository or requested by the user.
+
+### Saved Markdown files
+
+* Use $$ delimiters for math blocks and $ to enclose single formulas.
+* Enumerate equations in math blocks.
+* Cite references as clickable author lists with the year, e.g. [Jaeckel and Schenk (2018)](https://arxiv.org/abs/1806.01857), rather than as bare arXiv numbers or links.
