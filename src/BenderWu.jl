@@ -28,7 +28,8 @@ Carries its own memoization caches, which are GC-managed — create one instance
 per potential and reuse it across calls.
 
 Coefficients must be real and finite, and ω = √(2·vcoeffs[1]) must be finite.
-The element type is normalized on construction:
+The element type must be concrete: abstract eltypes such as `Real[…]` or
+`Rational[…]` throw an `ArgumentError`. It is normalized on construction:
 
 - `Integer` coefficients are promoted to `float(T)` (`Int` → `Float64`,
   `BigInt` → `BigFloat`).
@@ -79,6 +80,11 @@ function Potential(vcoeffs::AbstractVector{T}) where T
     T <: Real || throw(ArgumentError(
         "Potential supports real-valued coefficient types only " *
         "(Float64, BigFloat, Rational); got eltype = $T"))
+    # Normalization and BigFloat context binding dispatch on the element type,
+    # so an abstract eltype (e.g. `Real[...]`) would bypass both.
+    isconcretetype(T) || throw(ArgumentError(
+        "vcoeffs must have a concrete element type; got eltype = $T. " *
+        "Convert first, e.g. float.(v) or Rational{BigInt}.(v)"))
     isempty(vcoeffs) && throw(ArgumentError("vcoeffs must be non-empty"))
     # Always copy, so the potential owns its coefficients and caller-side
     # mutation cannot desynchronize them from the caches and ω.

@@ -133,6 +133,18 @@ end
         @test_throws ArgumentError Potential([1e308, 0.0, 1.0])
     end
 
+    @testset "Abstract coefficient eltypes are rejected" begin
+        # Issue #18: abstract eltypes bypass Rational{BigInt} promotion and
+        # BigFloat context binding, so the constructor rejects them.
+        @test_throws ArgumentError Potential(Real[1//2, 0, 1])
+        @test_throws ArgumentError Potential(Rational[1//2, 0//1, 1//1])
+        @test_throws ArgumentError Potential(Real[BigFloat(1)/2, BigFloat(0), BigFloat(1)])
+        @test_throws ArgumentError Potential(Pair{Int,Real}[2 => 1//2, 4 => 1])
+        # Mixed literals promote to a concrete eltype and still work.
+        @test eltype(Potential([1//2, 0, 1]).vcoeffs) == Rational{BigInt}
+        @test eltype(Potential([2 => 1//2, 4 => 1]).vcoeffs) == Rational{BigInt}
+    end
+
     @testset "Potential owns its coefficients" begin
         src = [0.5, 0.0, 1.0]
         pot = Potential(src)
