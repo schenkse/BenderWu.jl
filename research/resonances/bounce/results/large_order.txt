@@ -1,0 +1,79 @@
+
+cubic, ν = 0   V = q²/2 - q³   (130 coefficients in 2 s)
+  relative deviation ε_2m / prediction - 1, prediction truncated after f_j
+  m     j=0        j=1        j=2        j=4        j=6        j=8       
+  30    -4.98e-02  -2.21e-03  -2.78e-04  -1.24e-05  -1.35e-06  -3.05e-07 
+  60    -2.41e-02  -4.83e-04  -2.78e-05  -2.41e-07  -4.37e-09  -1.35e-10 
+  120   -1.19e-02  -1.14e-04  -3.15e-06  -6.22e-09  -2.45e-11  -1.58e-13 
+  from coefficients alone:  S = 0.13333333333332448457   (exact 0.13333333333333333333)
+                            K = 1.12837916709543599724   (exact 1.12837916709551257390)
+                          f_1 = -10.56250000001340   (exact -10.56250000000000)
+
+cubic, ν = 1   V = q²/2 - q³   (130 coefficients in 2 s)
+  relative deviation ε_2m / prediction - 1, prediction truncated after f_j
+  m     j=0        j=1        j=2        j=4        j=6        j=8       
+  30    -2.33e-01  -1.71e-04  -1.85e-03  -2.87e-04  -7.56e-05  -3.10e-05 
+  60    -1.17e-01  2.17e-04   -1.48e-04  -4.40e-06  -1.88e-07  -1.13e-08 
+  120   -5.89e-02  7.00e-05   -1.55e-05  -1.07e-07  -1.01e-09  -1.29e-11 
+  from coefficients alone:  S = 0.13333333333210036200   (exact 0.13333333333333333333)
+                            K = 9.02703333668368761927   (exact 9.02703333676410059117)
+                          f_1 = -53.31250000216029   (exact -53.31250000000000)
+
+inverted quartic, ν = 0   V = q²/2 - q⁴   (130 coefficients in 1 s)
+  relative deviation ε_2m / prediction - 1, prediction truncated after f_j
+  m     j=0        j=1        j=2        j=4        j=6        j=8       
+  30    -4.65e-02  -1.81e-03  -2.21e-04  -9.37e-06  -9.82e-07  -2.13e-07 
+  60    -2.26e-02  -3.98e-04  -2.22e-05  -1.83e-07  -3.21e-09  -9.77e-11 
+  120   -1.11e-02  -9.38e-05  -2.53e-06  -4.73e-09  -1.81e-11  -1.14e-13 
+  from coefficients alone:  S = 0.33333333333331750394   (exact 0.33333333333333333333)
+                            K = 0.79788456080282649582   (exact 0.79788456080286535588)
+                          f_1 = -3.95833333333718   (exact -3.95833333333333)
+
+asymmetric quartic, ν = 0   V = ½q²(1-q)(1+2q)   (130 coefficients in 2 s)
+  relative deviation ε_2m / prediction - 1, prediction truncated after f_j
+  m     j=0        j=1        j=2        j=4        j=6        j=8       
+  30    -3.52e-02  -1.67e-03  -2.04e-04  -8.34e-06  -8.49e-07  -1.85e-07 
+  60    -1.70e-02  -3.68e-04  -2.07e-05  -1.65e-07  -2.80e-09  -8.29e-11 
+  120   -8.38e-03  -8.70e-05  -2.36e-06  -4.27e-09  -1.58e-11  -9.75e-14 
+  from coefficients alone:  S = 0.15102777826132965873   (exact 0.15102777826133555904)
+                            K = 0.75225277806364465590   (exact 0.75225277806367504926)
+                          f_1 = -6.56192129630329   (exact -6.56192129629630)
+
+tilted double well (false vacuum), ν = 0   V = ½q²(1-q)(1-q/3)   (130 coefficients in 3 s)
+  relative deviation ε_2m / prediction - 1, prediction truncated after f_j
+  m     j=0        j=1        j=2        j=4        j=6        j=8       
+  30    -7.12e-02  -2.16e-03  -3.33e-04  -1.70e-05  -2.00e-06  -4.72e-07 
+  60    -3.47e-02  -4.57e-04  -3.25e-05  -3.21e-07  -6.28e-09  -2.05e-10 
+  120   -1.72e-02  -1.06e-04  -3.65e-06  -8.19e-09  -3.49e-11  -2.37e-13 
+  from coefficients alone:  S = 0.47930800739805627740   (exact 0.47930800739810730494)
+                            K = 3.38513750128617547562   (exact 3.38513750128653772169)
+                          f_1 = -4.25694444445039   (exact -4.25694444444444)
+
+tilted double well (false vacuum), ν = 1   V = ½q²(1-q)(1-q/3)   (130 coefficients in 2 s)
+  relative deviation ε_2m / prediction - 1, prediction truncated after f_j
+  m     j=0        j=1        j=2        j=4        j=6        j=8       
+  30    -3.47e-01  4.89e-02   -3.94e-03  -4.19e-04  -1.38e-04  -6.41e-05 
+  60    -1.82e-01  9.87e-03   -3.30e-04  -5.37e-06  -2.84e-07  -2.03e-08 
+  120   -9.35e-02  2.25e-03   -3.53e-05  -1.24e-07  -1.44e-09  -2.19e-11 
+  from coefficients alone:  S = 0.47930800738683557818   (exact 0.47930800739810730494)
+                            K = 243.72990008766960520647   (exact 243.72990009263071596157)
+                          f_1 = -24.00694444588274   (exact -24.00694444444444)
+
+quintic (false vacuum right, escape left), ν = 0   V = q²/2 - 5q³/12 - q⁴/12 + q⁵/12   (130 coefficients in 2 s)
+  relative deviation ε_2m / prediction - 1, prediction truncated after f_j
+  m     j=0        j=1        j=2        j=4        j=6        j=8       
+  30    -7.19e-02  -2.76e-03  -1.75e-04  -2.28e-05  -1.37e-06  -6.54e-07 
+  60    -3.49e-02  -6.18e-04  -1.51e-05  -4.59e-07  -3.10e-09  -3.71e-10 
+  120   -1.72e-02  -1.47e-04  -1.62e-06  -1.19e-08  -1.57e-11  -4.53e-13 
+  from coefficients alone:  S = 0.81285381594919996490   (exact 0.81285381594928813831)
+                            K = 4.57515646348911535378   (exact 4.57515646348961777511)
+                          f_1 = -2.51449447429331   (exact -2.51449447428969)
+Test Summary:                            | Pass  Total   Time
+large-order behaviour of BW coefficients |   35     35  20.3s
+
+inverted sextic   V = q²/2 - q⁶   ε_2m / (2 × prediction) - 1
+  m = 40   j=0: -2.11e-03  j=2: -1.60e-05  j=4: -4.29e-07  j=6: -2.39e-08  j=8: -2.46e-09 
+  m = 80   j=0: -5.11e-04  j=2: -8.80e-07  j=4: -5.01e-09  j=6: -5.47e-11  j=8: -9.86e-13 
+  m = 140  j=0: -1.65e-04  j=2: -8.94e-08  j=4: -1.56e-10  j=6: -5.12e-13  j=8: -2.69e-15 
+Test Summary:                         | Pass  Total  Time
+even sextic: real and imaginary exits |    4      4  0.9s
