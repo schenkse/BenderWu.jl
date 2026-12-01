@@ -13,7 +13,9 @@ The answer splits in two.
 The coupling-order recursion cannot do it. Order by order in $g$ the BW eigenfunction decays in the whole double sector $|\arg x|<\pi/4$, which contains both the real axis and the complex-scaled ray $\arg x=\pi/6$. Perturbation theory therefore cannot tell a bound state of $+g x^4$ from a resonance of $-g x^4$, and $e^{-1/(3g)}$ is invisible at every finite order **[proved, §5]**. I checked this directly. Expanding the resonance quantization condition below in powers of $g$ returns the ordinary real BW coefficients, whatever boundary condition it implements **[numerical, §5.3]**.
 
 At fixed coupling it works, and the result keeps the BW structure. Write $\psi=e^{-\beta\omega x^2/2}\sum_k a_k x^k$ and keep the exact Taylor recursion for $a_k(E)$. The BW termination condition becomes the asymptotic termination
-$$a_N(E;\beta)=0,\qquad N\to\infty,$$
+$$
+a_N(E;\beta)=0,\qquad N\to\infty,
+$$
 which is a truncated Hill determinant. Its roots converge to the eigenvalues of the boundary-value problem selected by the Stokes direction in which $u=e^{\beta\omega x^2/2}\psi$ grows fastest. The phase of $\beta$ therefore *is* the boundary condition. For $V=x^2/2-gx^4$ the outgoing condition corresponds to $\arg\beta\in(-2\pi/3,0)$, exactly the complex-scaling window $\beta=e^{-2i\theta}$, $0<\theta<\pi/3$. The standard choice $\beta=1$ sits on a sector boundary. Its roots are real and never converge, and they scatter around $E_R$ on the scale $\Gamma/2$ **[proof sketch §3.2, numerical §3.3]**.
 
 The method is cheap and accurate. The ground-state resonance at $g=0.05$ agrees with the published Riccati–Padé value of Fernández & García (2017) to 121 digits in $\operatorname{Re}E$ and 118 in $\operatorname{Im}E$. At $g=10^{-3}$ it gives $\operatorname{Im}E_0=-4.31901985523\ldots\times10^{-144}$ to 184 significant digits in under 0.1 s. It agrees with an independent complex-scaling solver to 56–114 digits for $\nu=0,1,2$ of the quartic and $\nu=0,1$ of the cubic. Without any semiclassical input, the computed widths reproduce the one-instanton coefficients $c_1=-95/24$ (fit $-3.958330$) and $c_2=-13259/1152$ (fit $-11.516$) **[numerical, §7]**.
@@ -25,7 +27,9 @@ The only global information the method needs is the Stokes geometry at infinity,
 ## 1. The existing package
 
 `src/BenderWu.jl` implements the Sulejmanpasic–Ünsal form of the BW recursion. A `Potential{T}` stores real coefficients $v_n$ of $V(x)=\sum_{n\ge2}v_nx^n$ and $\omega=\sqrt{2v_2}$. The package expands in the coupling of $H(g)=-\tfrac12\partial_x^2+V(gx)/g^2$,
-$$\psi_\nu=e^{-\omega x^2/2}\sum_l g^l\sum_{k\le K_l}A^{(\nu)}_{k,l}x^k,\qquad E_\nu=\sum_l\varepsilon_l g^l .$$
+$$
+\psi_\nu=e^{-\omega x^2/2}\sum_l g^l\sum_{k\le K_l}A^{(\nu)}_{k,l}x^k,\qquad E_\nu=\sum_l\varepsilon_l g^l .
+$$
 `A_kl`/`ε_l` compute these recursively and `fill_Akl!` iteratively. The boundary condition is built into the support bound $K_l=$ `max_k(pot, ν, l)`. At each order the wavefunction correction is a polynomial times the Gaussian, and the recursion closes because $A_{k,l}=0$ for $k>K_l$. That polynomial termination is the formal remnant of normalizability on the real axis. The normalization is $A_{\nu,0}=1$ and $A_{\nu,l}=0$ for $l>0$.
 
 Facts that matter here:
@@ -48,11 +52,17 @@ The benchmark is $H=-\tfrac12\partial_x^2+\tfrac12x^2-gx^4$, $g>0$. Resonances a
 ### 2.2 Stokes geometry
 
 For $|x|\to\infty$ the WKB solutions are
-$$\psi_\pm\sim x^{-1}\exp\!\Big[\pm i\Big(\tfrac{\sqrt{2g}}{3}x^3-\tfrac{x}{2\sqrt{2g}}\Big)\Big]\big(1+O(x^{-1})\big),$$
+$$
+\psi_\pm\sim x^{-1}\exp\!\Big[\pm i\Big(\tfrac{\sqrt{2g}}{3}x^3-\tfrac{x}{2\sqrt{2g}}\Big)\Big]\big(1+O(x^{-1})\big),
+$$
 from $\int\sqrt{2(E-V)}\,dx=\sqrt{2g}\,x^3/3-x/(2\sqrt{2g})+O(x^{-1})$. The $E$-dependence enters only at order $x^{-1}$ in the exponent. There are six Stokes sectors
-$$S_j=\{|\arg x-\varphi_j|<\pi/6\},\qquad \varphi_j=\pi/6+j\pi/3 ,$$
+$$
+S_j=\{|\arg x-\varphi_j|<\pi/6\},\qquad \varphi_j=\pi/6+j\pi/3 ,
+$$
 in each of which one solution is subdominant. The sector boundaries are $\arg x\in\{0,\pi/3,\dots\}$. The real axis is a boundary, where both solutions oscillate. The outgoing wave $\psi_+\propto e^{+i\sqrt{2g}x^3/3}$ on $x\to+\infty$ continues into $S_0$ and decays there, since $ie^{3i\pi/6}=-1$. The resonance condition for parity states is therefore
-$$\psi\ \text{subdominant in } S_0\ (\text{centre }\pi/6)\ \text{and}\ S_3\ (\text{centre }7\pi/6).$$
+$$
+\psi\ \text{subdominant in } S_0\ (\text{centre }\pi/6)\ \text{and}\ S_3\ (\text{centre }7\pi/6).
+$$
 Other pairs define other spectral problems with the same differential equation:
 
 | subdominant in | spectrum |
@@ -66,7 +76,9 @@ For a polynomial of degree $d$ there are $d+2$ sectors of opening $2\pi/(d+2)$. 
 ### 2.3 Fixed-coupling recursion with a complex Gaussian
 
 Write $\psi=e^{-bx^2/2}u$, $b=\beta\omega$, $u=\sum_ka_kx^k$. Then $u''-2bxu'+(2E-b)u+(b^2x^2-2V)u=0$, so
-$$(k+2)(k+1)\,a_{k+2}=(2bk+b-2E)\,a_k-\sum_{n\ge2}w_n\,a_{k-n},\qquad w(x)=b^2x^2-2V(x)=\sum_nw_nx^n .$$
+$$
+(k+2)(k+1)\,a_{k+2}=(2bk+b-2E)\,a_k-\sum_{n\ge2}w_n\,a_{k-n},\qquad w(x)=b^2x^2-2V(x)=\sum_nw_nx^n .
+$$
 For $\beta=1$ and the quartic this is the recursion of the task, $(k+2)(k+1)a_{k+2}=(2k+1-2E)a_k-2ga_{k-4}$. `series_coeffs` in `Resonances.jl` implements the general form, with $\partial a_k/\partial E$ propagated alongside for Newton's method. The coefficients are polynomials in $E$. $u$ is entire of order 3, so the series converges for every $x$.
 
 ## 3. Asymptotic termination
@@ -78,7 +90,9 @@ For even states, $b_m=a_{2m}$ obeys a lower-Hessenberg recursion with superdiago
 ### 3.2 Selection rule
 
 **Proposition 1 [proof sketch].** Let $\psi_E$ be the solution fixed by initial data at $x=0$ and $u_E=e^{bx^2/2}\psi_E$. In each Stokes sector write $\psi_E=C_j(E)\,\psi^{\rm grow}_j+D_j\psi_j$, where $\psi_j$ is the subdominant solution of $S_j$. The coefficient $C_j(E)\propto W[\psi_E,\psi_j]$ is entire in $E$ and vanishes exactly when $\psi_E$ is subdominant in $S_j$. Then for $N\to\infty$
-$$a_N(E)=\sum_jC_j(E)\,\beta_j(N)\,\big(1+O(N^{-1/3})\big)$$
+$$
+a_N(E)=\sum_jC_j(E)\,\beta_j(N)\,\big(1+O(N^{-1/3})\big)
+$$
 uniformly for $E$ in compact sets. Here $\beta_j(N)$ is the saddle-point contribution of direction $\varphi_j$ to $a_N=\frac1{2\pi i}\oint u_E\,x^{-N-1}dx$ and does not depend on $E$ at leading order. If one direction $\varphi_*$, or for parity states one antipodal pair, has $|\beta_j/\beta_*|\to0$ for all $j\ne*$, then $a_N/\beta_*(N)\to C_*(E)$ uniformly. By Hurwitz's theorem the zeros of $a_N$ in any compact set converge, with multiplicity, to the zeros of $C_*$, which are the eigenvalues of the problem "subdominant in $S_*$".
 
 To leading order $|\beta_j(N)|\propto\exp[\operatorname{Re}(be^{2i\varphi_j})\,r_N^2/2]$ times a $j$-independent factor, with saddle radius $r_N=(N/\sqrt{2g})^{1/3}$. The cubic part of the exponent has the same modulus in all six directions, so the Gaussian decides. With $b=e^{i\alpha}$ the weights are $\cos(\alpha+\pi/3)$, $\cos(\alpha-\pi/3)$ and $-\cos\alpha$ for the directions $\pi/6$, $-\pi/6$ and $\pi/2$. This gives three windows:
@@ -111,14 +125,20 @@ That the zeros of $C_{\pi/6}$ are the resonances follows from §2.1. If $C_{\pi/
 $E_{\rm AHO}(0.1)=0.559146327183520$ is the ground state of $\tfrac12x^2+0.1x^4$. I computed it with $\beta=1$, where the confining problem has an ordinary convergent Hill determinant.
 
 **Proposition 2 [proof sketch].** For real $\beta$ and real $V$, $a_N(E)$ has real coefficients. For $\beta=1$ the directions $\pm\pi/6$ tie exactly, so $a_N(E)\approx2\operatorname{Re}[C_+(E)\beta_+(N)]$ on the real axis. The roots satisfy $C_+(E)/C_-(E)=-\beta_-(N)/\beta_+(N)$, a number of modulus one, so they lie on the curve $|C_+|=|C_-|$. Near $E^*$, $C_+(E)\approx C'(E-E^*)$ and $C_-(E)=\overline{C_+(\bar E)}$, and that curve is the perpendicular bisector of $E^*$ and $\overline{E^*}$, which is the real axis. Roots near $E_R$ are therefore real, at
-$$E_N-E_R=\tfrac{\Gamma}{2}\tan\phi_N$$
+$$
+E_N-E_R=\tfrac{\Gamma}{2}\tan\phi_N
+$$
 with a phase $\phi_N$ that rotates with $N$. They track $E_R$ to $O(\Gamma)$ but never converge, and they never acquire a width. `experiments/boundary_conditions.jl` part (3) gives the offsets $(E_N-E_R)/(\Gamma/2)$ at $g=0.05$ for $N=200,300,\dots,1200$. They come out as $0.37, -0.11, 3.05, -4.16, -7.04, 1.84, 0.10, -2.55, 0.36, -7.43, -0.38$. These values look Cauchy distributed, as $\tan$ of a uniform phase should. This is the concrete answer to the warning that zeros of a truncated wavefunction need not converge to resonances.
 
 ### 3.4 Convergence rate [numerical]
 
 Including the saddle shift and the linear term of the WKB exponent, the root error should behave like
-$$\log|E_N-E^*|\approx\text{const}+\max_{j\neq*}\big[\operatorname{Re}F_j(x_j)-\operatorname{Re}F_*(x_*)\big]+\tfrac12\log|F_*''/F_j''|,$$
-$$F_j(x)=\tfrac b2x^2+\sigma_ji\big(\tfrac{\sqrt{2g}}3x^3-\tfrac{x}{2\sqrt{2g}}\big)-(N+2)\log x ,$$
+$$
+\log|E_N-E^*|\approx\text{const}+\max_{j\neq*}\big[\operatorname{Re}F_j(x_j)-\operatorname{Re}F_*(x_*)\big]+\tfrac12\log|F_*''/F_j''|,
+$$
+$$
+F_j(x)=\tfrac b2x^2+\sigma_ji\big(\tfrac{\sqrt{2g}}3x^3-\tfrac{x}{2\sqrt{2g}}\big)-(N+2)\log x ,
+$$
 where $x_j$ is the saddle of $F_j$ near $r_Ne^{i\varphi_j}$, $\sigma=-1$ at $\pi/6$ and $\sigma=+1$ at $-\pi/6,\pi/2$. `experiments/rate_theory.jl` compares this with the observed error. The offset stays constant over 55 orders of magnitude.
 
 | $g$, $\alpha$ | $N=100$ | 200 | 400 | 800 | 1600 |
@@ -149,7 +169,9 @@ Measured in `experiments/termination_convergence.jl`, with $\beta=e^{-i\pi/4}$ a
 For $N\lesssim1/g$ the coefficients are still in the harmonic regime, where $u\approx e^{(\beta-1)x^2/2}$ plus a growing piece $e^{(\beta+1)x^2/2}$. There the roots converge geometrically to the perturbative energy, at rate $(|\beta-1|/|\beta+1|)^{N/2}=10^{-N/5.2}$ for $\beta=e^{-i\pi/4}$. That matches the observed slope. $\operatorname{Im}E$ appears once this error falls below $|\operatorname{Im}E|\sim e^{-1/(3g)}$, which gives $N\gtrsim0.75/g$. The first grid point at which $\operatorname{Im}E_N$ is correct to better than 10% is $N\approx40$ at $g=0.02$, $160$ at $0.01$, $240$ at $0.005$, $480$ at $0.002$ and $960$ at $0.001$.
 
 At fixed $N$, $E_N(g)$ is a simple root of a polynomial in $(E,g)$ and hence analytic at $g=0$. So $\operatorname{Im}E_N(g)=O(g^k)$ and $\operatorname{Im}E_N/\operatorname{Im}E\to\infty$ as $g\to0$. The limits do not commute:
-$$\lim_{g\to0}\lim_{N\to\infty}\frac{\operatorname{Im}E_N(g)}{\operatorname{Im}E(g)}=1,\qquad\lim_{N\to\infty}\lim_{g\to0}\frac{\operatorname{Im}E_N(g)}{\operatorname{Im}E(g)}=\infty .$$
+$$
+\lim_{g\to0}\lim_{N\to\infty}\frac{\operatorname{Im}E_N(g)}{\operatorname{Im}E(g)}=1,\qquad\lim_{N\to\infty}\lim_{g\to0}\frac{\operatorname{Im}E_N(g)}{\operatorname{Im}E(g)}=\infty .
+$$
 This nonuniformity is unavoidable for any fixed-$N$ algebraic condition, by the argument of §5.
 
 ## 4. Finite-radius conditions and potentials without parity
@@ -170,13 +192,17 @@ The order of limits matters here as well. At fixed $N$ and $R\to\infty$ the trun
 ### 4.2 Asymptotic Robin condition
 
 The Riccati function $y=\psi'/\psi$ of the outgoing solution has an asymptotic expansion $y\sim\sum_mc_mx^{2-m}$, $c_0=+i\sqrt{2g}$, with an algebraic recursion
-$$c_n=\frac{1}{2c_0}\Big[q_{4-n}-\sum_{i=1}^{n-1}c_ic_{n-i}-(5-n)\,c_{n-3}\Big],\qquad 2(V-E)=\sum_nq_nx^n,$$
+$$
+c_n=\frac{1}{2c_0}\Big[q_{4-n}-\sum_{i=1}^{n-1}c_ic_{n-i}-(5-n)\,c_{n-3}\Big],\qquad 2(V-E)=\sum_nq_nx^n,
+$$
 which is a BW-type recursion at infinity (`riccati_out`). Imposing $\psi'(x_R)=y(x_R)\psi(x_R)$ is a Wronskian condition against an approximate Jost solution. At the same $R$ it gains 7 to 13 orders of magnitude over Dirichlet, as the last column above shows. The series is divergent, so the gain is a prefactor: optimal truncation leaves an error of the same exponential order.
 
 ### 4.3 Two-solution conditions: the cubic
 
 Without parity one needs subdominance in two sectors, for instance $\pi/5$ and $\pi$ for $V=\tfrac12x^2-gx^3$. Proposition 1 applies to the Casoratian
-$$D_N(E)=a_N^{(0)}a_{N+1}^{(1)}-a_{N+1}^{(0)}a_N^{(1)}$$
+$$
+D_N(E)=a_N^{(0)}a_{N+1}^{(1)}-a_{N+1}^{(0)}a_N^{(1)}
+$$
 of the fundamental solutions. Its zeros converge to the eigenvalues of the problem "subdominant in the two directions of largest weight", provided the second weight strictly exceeds the third. For the cubic the weights $\cos(2\varphi_j+\alpha)$ at $\varphi_j=\pi/5+2\pi j/5$ select $\{\pi/5,\pi\}$ for $\alpha\in(-2\pi/5,0)$. That is again $\beta=e^{-2i\theta}$ with $\theta$ in the cubic's complex-scaling window $(0,\pi/5)$. The window scan in `experiments/generality.jl` confirms the edges: $-70^\circ$ converges slowly and $-80^\circ$ does not.
 
 Two caveats came out of the experiments.
@@ -251,7 +277,9 @@ The termination method is not a modification of the perturbative recursion. It i
 ### 6.2 Riccati–Padé method
 
 `riccati_pade.jl` implements the method of Fernández, Ma and Tipping (1989) for parity states. A subagent wrote it, and I finished it after the agent was stopped. For parity $s\in\{0,1\}$ put $f=s/x-\psi'/\psi=\sum_jf_jx^{2j+1}$. The Riccati equation $f^2-2sf/x-f'=2(V-E)$ gives
-$$f_0=\frac{2E}{2s+1},\qquad f_j=\frac{\sum_{k=0}^{j-1}f_kf_{j-1-k}-c_j}{2j+2s+1},\qquad c_1=1,\ c_2=-2g .$$
+$$
+f_0=\frac{2E}{2s+1},\qquad f_j=\frac{\sum_{k=0}^{j-1}f_kf_{j-1-k}-c_j}{2j+2s+1},\qquad c_1=1,\ c_2=-2g .
+$$
 The quantization condition is $H_D^d(E)=\det[f_{i+j+d+1}]_{i,j=0}^{D-1}=0$. It is a real polynomial in $E$ of degree $D(D+d+1)$, so roots come in conjugate pairs. The code finds roots by Newton's method, with the derivative from Jacobi's formula, and counts them by the argument principle.
 
 The results are in `results/riccati_pade.txt` (the script's own tables up to $D=20$, 281 s on 8 threads) and `results/riccati_pade_checks.txt` (comparison with the termination roots).
