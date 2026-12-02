@@ -1,240 +1,255 @@
 # BenderWu.jl
 
-Julia implementation of the **Bender-Wu method** for computing perturbative energy corrections to eigenvalues of 1D quantum systems with polynomial potentials.
-
-The Hamiltonian is H = -½∂ₓ² + V(x), where V(x) = Σ vcoeffs[n] · xⁿ⁺¹. The package expands the energy eigenvalue E_ν in a coupling `g` using the Bender-Wu recursive relations. See [Energy corrections](#energy-corrections-ε_lpot-ν-l) for how `g` enters H.
-
 [![Julia ≥ 1.10](https://img.shields.io/badge/Julia-≥1.10-9558B2?logo=julia)](https://julialang.org)
 [![No dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)](Project.toml)
 
-> **Built with LLMs:** This project was developed with the help of AI coding tools, primarily [Claude Code](https://claude.ai/code) by Anthropic. All code has been reviewed and is maintained by the author.
+BenderWu.jl computes perturbation series for the energy levels and wave functions of one-dimensional quantum systems with polynomial potentials.
+It solves the Bender-Wu recursion relations, so the first 100 orders of the anharmonic oscillator take about a tenth of a second in exact rational arithmetic.
+You can also work in `Float64`, or in `BigFloat` at any precision.
 
-## References
+```julia
+using BenderWu
 
-- C. M. Bender & T. T. Wu, *Phys. Rev.* **184**, 1231 (1969) — original recursion relations for the anharmonic oscillator  
-  <https://doi.org/10.1103/PhysRev.184.1231>
-- C. M. Bender & T. T. Wu, *Phys. Rev. D* **7**, 1620 (1973) — extension to higher-order perturbation theory  
-  <https://doi.org/10.1103/PhysRevD.7.1620>
-- T. Sulejmanpasic & M. Ünsal, *arXiv:1608.08256* (2016) — algorithmic presentation with a Wolfram/Mathematica implementation; this Julia package follows those recursive relations  
-  <https://arxiv.org/abs/1608.08256>
+pot = Potential([2 => 1//2, 4 => 1//1])   # V(x) = x²/2 + x⁴
+[ε_l(pot, 0, l) for l in 0:2:8]
+# 5-element Vector{Rational{BigInt}}:
+#       1//2
+#       3//4
+#     -21//8
+#     333//16
+#  -30885//128
+```
 
-## Setup
+These are the first five terms of the ground-state energy of the quartic anharmonic oscillator,
 
-### Install from GitHub
+$$
+E_0(g) = \frac{1}{2} + \frac{3}{4} g^2 - \frac{21}{8} g^4 + \frac{333}{16} g^6 - \frac{30885}{128} g^8 + \dots \tag{1}
+$$
+
+## Installation
 
 ```julia
 using Pkg
 Pkg.add(url="https://github.com/schenkse/BenderWu.jl", rev="stable")
-using BenderWu
 ```
 
-The `stable` branch points at the latest tagged release, so `Pkg.update()` moves you to each new release and never to untagged development commits.
-To pin one exact release instead, pass its tag, e.g. `rev="v1.0.6"`. Pinned installs do not change on `Pkg.update()`.
+The `stable` branch follows the latest release, and `Pkg.update()` moves you to each new one.
+To stay on a single release, pass its tag instead, for example `rev="v1.1.0"`.
+BenderWu.jl needs Julia 1.10 or later and has no dependencies.
 
-### Clone for development
+## Conventions
 
-```bash
-git clone https://github.com/schenkse/BenderWu.jl
-cd BenderWu.jl
-```
+BenderWu.jl expands in the coupling $g$ of
+
+$$
+H(g) = -\frac{1}{2}\frac{d^2}{dx^2} + \frac{V(gx)}{g^2},
+\qquad
+V(x) = \sum_{p \ge 2} c_p\, x^p. \tag{2}
+$$
+
+A term $c_p x^p$ of $V$ enters $H(g)$ as $c_p\, g^{p-2} x^p$.
+The quadratic term carries no coupling and sets the frequency $\omega = \sqrt{2 c_2}$, so $c_2$ must be positive.
+For each level $\nu = 0, 1, 2, \dots$ the package computes the coefficients of
+
+$$
+E_\nu(g) = \sum_{l \ge 0} \varepsilon_l^{(\nu)} g^l, \tag{3}
+$$
+
+and `ε_l(pot, ν, l)` returns $\varepsilon_l^{(\nu)}$.
+Order $l = 0$ is the harmonic oscillator, $\varepsilon_0^{(\nu)} = \omega(\nu + \tfrac12)$.
+Odd orders vanish because $H(g)$ is invariant under $g \to -g$, $x \to -x$.
+
+The index `l` counts powers of $g$, which is often not the coupling you think in.
+For $V = \tfrac12 x^2 + x^p$ the natural coupling is $\lambda = g^{p-2}$, and order $k$ in $\lambda$ sits at $l = k(p-2)$.
+That is $l = 2k$ for a quartic and $l = 4k$ for a sextic.
+
+With several anharmonic terms, $\varepsilon_l^{(\nu)}$ can only be nonzero if $l$ is a sum of the exponents $p - 2$ of the terms present, with repeats allowed.
+For $V = \tfrac12 x^2 + x^6 + x^8$ the exponents are 4 and 6.
+So $l = 2$ vanishes, and $l = 6$ picks up the first-order contribution of $x^8$:
 
 ```julia
-using Pkg
-Pkg.activate(".")
-Pkg.instantiate()
-using BenderWu
+pot = Potential([2 => 1//2, 6 => 1//1, 8 => 1//1])
+ε_l(pot, 0, 2)   # 0//1
+ε_l(pot, 0, 4)   # 15//8, which is ⟨0|x⁶|0⟩
+ε_l(pot, 0, 6)   # 105//16, which is ⟨0|x⁸|0⟩
 ```
+
+The expansion is always around a harmonic minimum at $x = 0$.
+For a potential with its minimum elsewhere, shift $x$ first.
+The symmetric double well $V = \tfrac12 x^2 (1 - x)^2$, for example, gives $H(g) = -\tfrac12 \partial_x^2 + \tfrac12 x^2 (1 - g x)^2$ with minima at $x = 0$ and $x = 1/g$:
+
+```julia
+dw = Potential([2 => 1//2, 3 => -1//1, 4 => 1//2])
+[ε_l(dw, 0, l) for l in 0:2:8]   # 1//2, -1//1, -9//2, -89//2, -5013//8
+```
+
+This series only knows about one well.
+The tunnelling splitting between the two lowest levels is nonperturbative in $g$ and does not appear at any order.
+
+## Defining a potential
+
+`Potential` takes the coefficients either as `power => coefficient` pairs or as a dense vector that starts at $x^2$:
+
+```julia
+Potential([2 => 1//2, 4 => 1//1])   # V(x) = x²/2 + x⁴
+Potential([1//2, 0//1, 1//1])       # the same potential; entry n multiplies x^(n+1)
+```
+
+The coefficient type decides the arithmetic.
+
+| Coefficients | Arithmetic | Good for | Keep in mind |
+|---|---|---|---|
+| `Rational`, e.g. `1//2` | exact | exact coefficients at any order | $2 c_2$ must be the square of a rational, so that $\omega$ is rational |
+| `BigFloat` | any precision you set | high orders when $\omega$ is irrational | build the potential inside `setprecision`, see [Precision](#precision) |
+| `Float64` | double precision | quick checks at low order | polynomial fits in $\nu$ go wrong by order 30, see [below](#energy-as-a-polynomial-in-ν) |
+
+Integer coefficients become `Float64`.
+`Rational{Int}` becomes `Rational{BigInt}`, so high orders cannot overflow.
+
+Each `Potential` caches what it computes.
+Create one per potential and reuse it, also across threads.
+If memory runs short during a long sweep, `clear_cache!(pot)` empties the cache.
 
 ## Usage
 
-### Creating a potential
+### Energy at a single order
 
-A `Potential` is constructed from a coefficient vector where `vcoeffs[n]` is the coefficient of xⁿ⁺¹:
+`ε_l(pot, ν, l)` computes one coefficient.
+It caches every intermediate value, so later queries on the same potential are cheap.
 
 ```julia
-pot = Potential([0.5, 0.0, 1.0])   # V(x) = (1/2)x² + x⁴  (quartic oscillator, ω = 1)
+pot = Potential([2 => 0.5, 4 => 1.0])
+ε_l(pot, 1, 0)   # 1.5, which is ω(ν + 1/2)
+ε_l(pot, 0, 2)   # 0.75, which is ⟨0|x⁴|0⟩
+ε_l(pot, 2, 2)   # 9.75
 ```
 
-The index-to-power offset is by one: `vcoeffs[1]` is the x² coefficient, `vcoeffs[2]` is the x³ coefficient, and so on. For potentials where this convention is awkward — e.g. with widely separated terms — pass `power => coefficient` pairs instead:
+### Many orders at once
+
+To get every order up to $N$ for one level, fill preallocated arrays with `fill_Akl!`:
 
 ```julia
-pot = Potential([2 => 0.5, 4 => 1.0])    # same V(x) as above
+pot = Potential([2 => 1//2, 4 => 1//1])
+ν, N = 0, 100
+Akl, ε = initialize_Akl_eps(pot, ν, N)
+fill_Akl!(Akl, ε, pot, ν, N)
+ε[9] == ε_l(pot, ν, 8)   # true, ε[l+1] holds order l
 ```
 
-The frequency ω is derived automatically from the leading term: ω = √(2·vcoeffs[1]).
+At $N = 100$ in `Float64` this is about 100 times faster than calling `ε_l` order by order.
+You can reuse `Akl` and `ε` for other levels, orders or potentials, as long as they are at least as large as `initialize_Akl_eps` would make them, have the potential's element type and do not overlap.
 
-Create one `Potential` per potential and reuse it — results are memoized inside the struct and freed automatically when it goes out of scope. Cache access is guarded by a `ReentrantLock`, so a single `Potential` can be shared safely across threads. If you sweep many `(ν, l)` and want to bound resident memory between batches, call `clear_cache!(pot)`.
+### Example: large-order growth
 
-### Energy corrections ε_l(pot, ν, l)
+Bender and Wu found that the coefficients of the quartic oscillator grow factorially.
+For the ground state,
 
-The package expands in the coupling `g` of the scaled Hamiltonian
+$$
+\varepsilon_{2k}^{(0)} \sim (-1)^{k+1} \sqrt{\frac{6}{\pi^3}}\; 3^k\, \Gamma\left(k + \tfrac{1}{2}\right), \qquad k \to \infty. \tag{4}
+$$
 
-H(g) = -½∂ₓ² + V(gx)/g²,
-
-where V is the polynomial from `vcoeffs`. A monomial `c·x^p` in V enters H(g) as `c·g^(p-2)·x^p`, so the harmonic term carries no `g`. `ε_l(pot, ν, l)` returns the coefficient of `g^l` in the energy E_ν(g) for quantum number `ν`.
+The block above computed the exact coefficients up to $k = 50$.
+Compare them with the asymptotic formula:
 
 ```julia
-ε_l(pot, 0, 0)   # → 0.5    (ground state, unperturbed: ω·(0 + 1/2))
-ε_l(pot, 1, 0)   # → 1.5    (ν=1, unperturbed: ω·(1 + 1/2))
-ε_l(pot, 0, 2)   # → 0.75   (first-order quartic correction ⟨0|x⁴|0⟩ = 3/4)
-ε_l(pot, 1, 2)   # → 3.75
-ε_l(pot, 2, 2)   # → 9.75
+Γhalf(k) = factorial(big(2k)) * sqrt(big(π)) / (4^big(k) * factorial(big(k)))   # Γ(k + 1/2)
+asymptotic(k) = (-1)^(k+1) * sqrt(6 / big(π)^3) * 3^big(k) * Γhalf(k)
+[Float64(ε[2k+1] / asymptotic(k)) for k in (10, 25, 50)]
+# 0.832, 0.944, 0.973
 ```
 
-Odd orders vanish for every potential and are returned as exact zero. Flipping g → −g together with x → −x leaves H(g) unchanged, so E_ν(g) is even in `g`.
+The ratio tends to 1, with the leading correction $1 - \tfrac{95}{72k}$.
 
-#### `l` is the BW recursion index, not the physical perturbation order
+### Energy as a polynomial in ν
 
-Which orders survive depends on the monomials in V. Call `p − 2` the index of an anharmonic monomial `x^p`.
-
-**Single anharmonic monomial.** If V has one term `c·x^p` besides x², set `L = p − 2`. The physical coupling is `λ = g^L`, and the k-th order in λ sits at `l = k·L`. That gives `l = 2k` for a quartic, `l = 4k` for a sextic and `l = 6k` for an octic. `ε_l(pot, ν, l) = 0` unless `L` divides `l`.
-
-**Worked sextic example** (V = x²/2 + x⁶, so `L = 4`):
+At fixed order, $\varepsilon_l^{(\nu)}$ is a polynomial in $\nu$.
+`find_epoly(pot, l)` returns its coefficients, lowest power first:
 
 ```julia
-pot6 = Potential([0.5, 0.0, 0.0, 0.0, 1.0])
-ε_l(pot6, 0, 2)   # → 0.0     (no physical correction here — l = 2 is below L)
-ε_l(pot6, 0, 4)   # ≠ 0       (first physical correction)
+pot = Potential([2 => 1//2, 4 => 1//1])
+p = find_epoly(pot, 2)        # [3//4, 3//2, 3//2], so ε₂(ν) = 3/4 + 3ν/2 + 3ν²/2
+evaluate_epoly(3, p)          # 75//4, equal to ε_l(pot, 3, 2)
+epoly_taylor_derivatives(p)   # [3//2, 3//1], the first and second derivative at ν = 0
 ```
 
-**Mixed potentials.** With several anharmonic monomials, each one contributes at its own power of `g`. A nonzero `ε_l` needs `l` to be a sum of active indices `p − 2`, repeats allowed. In particular, the gcd of the active indices must divide `l`. That condition is necessary but not sufficient, and the first nonzero index alone does not decide which orders vanish.
+Use exact or high-precision coefficients here, because fitting a polynomial to values at integer $\nu$ is ill-conditioned.
+For the quartic in `Float64`, the worst coefficient is off by about $10^{-12}$ at order 10, by $5 \times 10^{-6}$ at order 20, and by more than 100% at order 30.
+The polynomial still reproduces the energies at integer $\nu$; only its coefficients are wrong.
+With `BigFloat`, the bits you need grow with the order.
+At order 50 it takes about 160 bits for $\tfrac12 x^2 + x^4$ and 320 for $\tfrac12 x^2 + x^3 + x^4$.
 
-For V = x²/2 + x⁶ + x⁸ the indices are 4 and 6. `l = 6` is not a multiple of 4, yet the x⁸ term contributes there at first order. And gcd(4, 6) = 2 divides `l = 2`, but `ε_2` vanishes because 2 is not a sum of 4s and 6s.
+### Wave functions
+
+The perturbed eigenstates are
+
+$$
+\psi_\nu(x) = e^{-\omega x^2/2} \sum_{l \ge 0} g^l \sum_{k \ge 0} A_{k,l}^{(\nu)} x^k, \tag{5}
+$$
+
+normalized by $A_{\nu,0}^{(\nu)} = 1$ and $A_{\nu,l}^{(\nu)} = 0$ for $l > 0$, not to unit norm.
+`eigenstate_coeffs(pot, ν, N)` returns all coefficients up to order $N$ as a matrix, with $A_{k,l}^{(\nu)}$ in `Akl[k+1, l+1]`.
+`A_kl(pot, ν, k, l)` returns a single coefficient.
 
 ```julia
-potm = Potential([1//2, 0//1, 0//1, 0//1, 1//1, 0//1, 1//1])
-ε_l(potm, 0, 2)   # → 0//1
-ε_l(potm, 0, 4)   # → 15//8    (⟨0|x⁶|0⟩, first order in x⁶)
-ε_l(potm, 0, 6)   # → 105//16  (⟨0|x⁸|0⟩, first order in x⁸)
+pot = Potential([2 => 1//2, 4 => 1//1])
+Akl = eigenstate_coeffs(pot, 0, 2)
+Akl[3, 3], Akl[5, 3]   # (-3//4, -1//4), so ψ₀ = e^(-x²/2) (1 - g² (3x²/4 + x⁴/4) + …)
 ```
 
-### Energy polynomial in ν
+### Precision
 
-At each fixed perturbation order, the correction is a polynomial in ν. `find_epoly` fits that polynomial; `evaluate_epoly` evaluates it.
-
-```julia
-epoly = find_epoly(0, pot)        # → [0.5, 1.0]         (ε⁽⁰⁾(ν) = 0.5 + ν)
-epoly = find_epoly(2, pot)        # → [0.75, 1.5, 1.5]   (ε⁽²⁾(ν) = 0.75 + 1.5ν + 1.5ν²)
-
-evaluate_epoly(0, epoly)   # → 0.75   (matches ε_l(pot, 0, 2))
-evaluate_epoly(1, epoly)   # → 3.75   (matches ε_l(pot, 1, 2))
-evaluate_epoly(3, epoly)   # → 21.75
-```
-
-**Compute all orders up to 50** (exactly, with a `Rational` potential):
+A `BigFloat` potential computes at the precision and rounding mode that were active when you built it.
+Build it inside `setprecision`:
 
 ```julia
-pot_r = Potential([1//2, 0//1, 1//1])
-ε_polys = [find_epoly(n, pot_r) for n = 0:50]
-```
-
-**Accuracy of polynomial coefficients.** Recovering coefficients from samples at integer ν is ill-conditioned, so floating-point coefficients lose accuracy fast with order. For the quartic in `Float64`, the worst coefficient error is about 1e-12 at order 10, 5e-6 at order 20, and above 100% at order 30, even though evaluating at integer ν still reproduces `ε_l`. Use `Float64` only at low orders. `Rational` potentials are exact. With `BigFloat`, set the precision explicitly with `setprecision` and build a fresh `Potential` inside that block, since a `Potential` caches values at the precision they were computed with. The bits needed grow with order and depend on the potential: at order 50, roughly 160 for `x²/2 + x⁴` and 320 for `x²/2 + x³ + x⁴`.
-
-**Derivatives of ε(ν) evaluated at ν = 0** — entry `k` is the k-th derivative:
-
-```julia
-ds = epoly_taylor_derivatives(find_epoly(2, pot))   # → [1.5, 3.0]
-```
-
-### Numeric precision modes
-
-Three precision modes are supported; the output type matches the element type of `vcoeffs`.
-
-Integer coefficients are promoted to floating point (`Potential([1, 0, 1])` stores `Float64`, `BigInt` input stores `BigFloat`). All coefficients must be finite and share a concrete element type (`Real[...]` is rejected), and the constructor copies them, so later changes to your input vector do not affect the potential.
-
-**Float64** (default):
-
-```julia
-pot = Potential([0.5, 0.0, 1.0])
-ε_l(pot, 0, 2)   # → 0.75
-```
-
-**Exact rational arithmetic** — pass `Rational` coefficients. Integer-typed rationals are automatically promoted to `Rational{BigInt}` to prevent overflow at high orders. The leading coefficient must satisfy 2·vcoeffs[1] being a perfect square so that ω is rational.
-
-```julia
-pot_r = Potential([1//2, 0//1, 1//1])
-ε_l(pot_r, 0, 2)   # → 3//4   (exact)
-ε_l(pot_r, 1, 2)   # → 15//4  (exact)
-
-find_epoly(4, pot_r)   # → [-21//8, -59//8, -51//8, -17//4]
-```
-
-**Arbitrary precision** — pass `BigFloat` coefficients. For `find_epoly` coefficients, choose the precision deliberately (see [Accuracy of polynomial coefficients](#energy-polynomial-in-ν)):
-
-```julia
-ε_polys_bf = setprecision(BigFloat, 256) do
-    pot_bf = Potential(BigFloat.([0.5, 0.0, 1.0]))
-    [find_epoly(n, pot_bf) for n = 0:50]
+polys = setprecision(BigFloat, 256) do
+    pot = Potential([2 => BigFloat(1//2), 4 => BigFloat(1)])
+    [find_epoly(pot, l) for l in 0:2:50]
 end
 ```
 
-A `BigFloat` potential uses the precision and rounding mode active when it was constructed. Calling it under a different `setprecision` throws an `ArgumentError` rather than returning values computed at the old precision. For more digits, build a new potential inside `setprecision`:
+Calling the potential under a different precision throws an `ArgumentError`.
+For more digits, build a new potential.
+Start from exact values as well.
+`BigFloat(0.1)` carries the rounding error of the `Float64` literal `0.1`, and no precision setting removes it, so write `BigFloat(1//10)`.
 
-```julia
-ε_256 = setprecision(256) do
-    pot_256 = Potential(BigFloat.([0.5, 0.0, 1.0]))
-    find_epoly(20, pot_256)
-end
-```
+## Function reference
 
-Start from exact inputs: `BigFloat.([0.5, 0.0, 1.0])` is exact, but `BigFloat(0.1)` already carries Float64 rounding error, and raising the precision cannot recover digits lost in the coefficients.
-
-Each `Potential` carries its own caches, so Float64, BigFloat, and Rational potentials never share cached values.
-
-### Iterative (type-stable) API
-
-For computing all orders 0…maxorder at a fixed ν, `fill_Akl!` avoids the overhead of the recursive cache lookups:
-
-```julia
-ν, maxorder = 2, 10
-Akl, ε = initialize_Akl_eps(pot, ν, maxorder)
-fill_Akl!(Akl, ε, pot, ν, maxorder)
-# ε[l+1] now equals ε_l(pot, ν, l) for every l in 0:maxorder
-```
-
-The buffers can be reused for other levels, potentials or orders, as long as they are at least as large as what `initialize_Akl_eps` would allocate; `fill_Akl!` zeroes them before filling.
-
-**Which API to use?** Reach for `fill_Akl!` whenever you need many orders at a fixed ν — it is type-stable and substantially faster than repeated `ε_l` calls. Use the recursive `ε_l` / `A_kl` for ad-hoc single-value queries or when you do not know up front how many orders you will need; results are memoized inside `pot` and reused across calls. For very high orders (`l` in the hundreds, plausible in BigFloat asymptotic studies) prefer `fill_Akl!` — the recursive path can exhaust Julia's default stack at that depth.
-
-### Wave-function coefficients
-
-If you only need the eigenstate expansion (no energy-correction array), `eigenstate_coeffs` is a thin wrapper around `initialize_Akl_eps` + `fill_Akl!` that returns just the 2D coefficient matrix:
-
-```julia
-Akl = eigenstate_coeffs(pot, 0, 4)   # ground state coefficients up to BW order 4
-Akl[1, 1] == 1.0                      # k = ν normalisation at order 0
-```
-
-The matrix is indexed as `Akl[k+1, l+1]` (1-based offset), where `k` is the BW expansion index and `l` is the BW recursion order. The ν-th perturbed eigenstate is ψ_ν(x) = e^{-ω x² / 2}·∑_l g^l ∑_k Akl[k+1, l+1] · x^k, with g the coupling of H(g) and ω = √(2·vcoeffs[1]).
-
-## API reference
-
-| Function | Description |
+| Function | Returns |
 |---|---|
-| `Potential(vcoeffs)` | Construct a potential from a coefficient vector; owns memoization caches |
-| `clear_cache!(pot)` | Empty the memoization caches inside `pot`; useful for long sweeps |
-| `ε_l(pot, ν, l)` | Perturbative energy correction at order `l` for quantum number `ν` |
-| `A_kl(pot, ν, k, l)` | Wave function expansion coefficient A_{k,l}^(ν) |
-| `max_k(pot, ν, l)` | Upper bound on the k-index at perturbation order `l` |
-| `find_epoly(order, pot)` | Fit the order-`order` energy correction as a polynomial in ν; returns coefficient vector |
-| `evaluate_epoly(n, epoly)` | Evaluate an energy polynomial at ν = n |
-| `epoly_taylor_derivatives(epoly)` | Derivatives of an energy polynomial evaluated at ν = 0 (entry `k` is the k-th derivative) |
-| `initialize_Akl_eps(pot, ν, l)` | Allocate zero arrays for the iterative solver |
-| `fill_Akl!(Akl, ε, pot, ν, maxorder)` | Fill pre-allocated arrays in-place (iterative, type-stable) |
-| `eigenstate_coeffs(pot, ν, l)` | Wave function expansion coefficients up to BW recursion order `l` (2D array) |
+| `Potential(coeffs)` | a potential from `power => coefficient` pairs or a dense vector starting at $x^2$ |
+| `clear_cache!(pot)` | `pot` with its cache emptied |
+| `ε_l(pot, ν, l)` | the energy coefficient $\varepsilon_l^{(\nu)}$ |
+| `initialize_Akl_eps(pot, ν, N)` | zeroed arrays `(Akl, ε)` sized for orders up to `N` |
+| `fill_Akl!(Akl, ε, pot, ν, N)` | `nothing`, and fills $\varepsilon_l^{(\nu)}$ into `ε[l+1]` and $A_{k,l}^{(\nu)}$ into `Akl[k+1, l+1]` |
+| `find_epoly(pot, l)` | the coefficients of $\varepsilon_l^{(\nu)}$ as a polynomial in $\nu$ |
+| `evaluate_epoly(ν, p)` | the polynomial `p` at `ν` |
+| `epoly_taylor_derivatives(p)` | the derivatives of `p` at $\nu = 0$, with the `k`-th derivative in entry `k` |
+| `eigenstate_coeffs(pot, ν, N)` | the wave-function coefficients $A_{k,l}^{(\nu)}$ for $l \le N$ in `Akl[k+1, l+1]` |
+| `A_kl(pot, ν, k, l)` | a single wave-function coefficient $A_{k,l}^{(\nu)}$ |
+| `max_k(pot, ν, l)` | the largest $k$ for which $A_{k,l}^{(\nu)}$ can be nonzero |
 
-## Tests
+Every function has a docstring with the details; type `?ε_l` in the REPL.
 
-```julia
-using Pkg; Pkg.test()
-```
+## Performance
+
+In exact rational arithmetic and up to order 50, BenderWu.jl is between 4 and 300 times faster than the Mathematica package `BenderWu.m` by Sulejmanpasic and Ünsal, depending on the potential and the order.
+The quartic ground state to order 50 takes 14 ms here and 110 ms in Mathematica.
+[BENCHMARKS.md](BENCHMARKS.md) has the full comparison, and [benchmark/README.md](benchmark/README.md) explains how to rerun it.
+
+## References
+
+- C. M. Bender and T. T. Wu, "Anharmonic oscillator", [Phys. Rev. 184, 1231 (1969)](https://doi.org/10.1103/PhysRev.184.1231).
+- C. M. Bender and T. T. Wu, "Anharmonic oscillator. II. A study of perturbation theory in large order", [Phys. Rev. D 7, 1620 (1973)](https://doi.org/10.1103/PhysRevD.7.1620).
+- T. Sulejmanpasic and M. Ünsal, "Aspects of perturbation theory in quantum mechanics: The BenderWu Mathematica package", [Comput. Phys. Commun. 228, 273 (2018)](https://doi.org/10.1016/j.cpc.2017.11.018), [arXiv:1608.08256](https://arxiv.org/abs/1608.08256).
 
 ## Contributing
 
-Use one branch per feature or fix and open a pull request into `main`.
-See [CONTRIBUTING.md](CONTRIBUTING.md) for CI checks and the release process.
+Bug reports and pull requests are welcome.
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the development setup, tests and the release process.
 
-## Benchmarks
+## License and acknowledgements
 
-End-to-end timings against the reference Mathematica implementation `BenderWu.m` in exact-rational arithmetic are reported in [BENCHMARKS.md](BENCHMARKS.md).
-See [benchmark/README.md](benchmark/README.md) for how to reproduce them.
+BenderWu.jl is released under the [MIT license](LICENSE).
+
+> **Built with LLMs:** This project was developed with the help of AI coding tools, primarily [Claude Code](https://claude.ai/code) by Anthropic. All code has been reviewed and is maintained by the author.

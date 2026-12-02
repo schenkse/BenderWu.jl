@@ -1,5 +1,15 @@
 # Contributing
 
+## Development setup
+
+```bash
+git clone https://github.com/schenkse/BenderWu.jl
+cd BenderWu.jl
+julia --project=. -e 'using Pkg; Pkg.instantiate()'
+```
+
+Then load the package with `julia --project=.` and `using BenderWu`.
+
 ## Feature branches and pull requests
 
 Start each feature or fix from the latest `main` on its own branch.
