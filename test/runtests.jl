@@ -60,15 +60,15 @@ end
     end
 
     @testset "evaluate_epoly round-trips find_epoly" begin
-        epoly = find_epoly(2, pot)
+        epoly = find_epoly(pot, 2)
         @test evaluate_epoly(0, epoly) ≈ ε_l(pot, 0, 2)
         @test evaluate_epoly(1, epoly) ≈ ε_l(pot, 1, 2)
         @test evaluate_epoly(2, epoly) ≈ ε_l(pot, 2, 2)
         # Output element type must match the polynomial's element type
         @test evaluate_epoly(2, epoly) isa Float64
-        epoly_bf = find_epoly(2, Potential(BigFloat.([0.5, 0.0, 1.0])))
+        epoly_bf = find_epoly(Potential(BigFloat.([0.5, 0.0, 1.0])), 2)
         @test evaluate_epoly(2, epoly_bf) isa BigFloat
-        epoly_r = find_epoly(2, Potential([1//2, 0//1, 1//1]))
+        epoly_r = find_epoly(Potential([1//2, 0//1, 1//1]), 2)
         @test evaluate_epoly(2, epoly_r) isa Rational{BigInt}
     end
 
@@ -98,7 +98,7 @@ end
         # so epoly = [3/4, 3/2, 3/2] and the derivatives at ν=0 are:
         # ds[1] = 1! * (3/2) = 1.5  (first derivative at ν=0)
         # ds[2] = 2! * (3/2) = 3.0  (second derivative at ν=0)
-        epoly = find_epoly(2, pot)
+        epoly = find_epoly(pot, 2)
         ds = epoly_taylor_derivatives(epoly)
         @test length(ds) == length(epoly) - 1
         @test ds[1] ≈ 1.5
@@ -192,16 +192,16 @@ end
         @test ε_l(pot_r, 1, 2) == 15//4
         @test ε_l(pot_r, 2, 2) == 39//4
         # Order 14 must complete without OverflowError
-        epoly14 = find_epoly(14, pot_r)
+        epoly14 = find_epoly(pot_r, 14)
         @test length(epoly14) == 9
         # Ground-state (ν=0) corrections of V = x²/2 + x⁴ are tabulated in
         # Bender & Wu, Phys. Rev. D 7, 1620 (1973). With BW recursion index
         # l = k·L (L=2 for quartic), l=14 is physical order 7.
         # Pin several literature coefficients via the constant term of
-        # find_epoly(l, pot_r), which equals ε_l(pot_r, 0, l).
-        @test find_epoly(8,  pot_r)[1] == -30885 // 128
-        @test find_epoly(10, pot_r)[1] == 916731 // 256
-        @test find_epoly(12, pot_r)[1] == -65518401 // 1024
+        # find_epoly(pot_r, l), which equals ε_l(pot_r, 0, l).
+        @test find_epoly(pot_r,  8)[1] == -30885 // 128
+        @test find_epoly(pot_r, 10)[1] == 916731 // 256
+        @test find_epoly(pot_r, 12)[1] == -65518401 // 1024
         @test epoly14[1]               == 2723294673 // 2048
     end
 
@@ -254,10 +254,10 @@ end
         @test_throws ArgumentError max_k(pot, -1, 2)
         @test_throws ArgumentError max_k(pot, 0, -2)
         for order in (-1, -2, -4)
-            @test_throws ArgumentError find_epoly(order, pot)
+            @test_throws ArgumentError find_epoly(pot, order)
         end
         @test max_k(pot, 0, 0) == 0
-        @test find_epoly(0, pot) ≈ [0.5, 1.0]
+        @test find_epoly(pot, 0) ≈ [0.5, 1.0]
     end
 
     @testset "BW recursion index l=2 vanishes for sextic/octic" begin
@@ -287,9 +287,9 @@ end
         for (v, l) in [([1//2, 0//1, 1//1], 10),
                        ([1//2, 0//1, 1//1], 30),
                        ([1//2, 1//1, 1//1], 20)]
-            e_r  = find_epoly(l, Potential(v))
+            e_r  = find_epoly(Potential(v), l)
             e_bf = setprecision(BigFloat, 256) do
-                find_epoly(l, Potential(BigFloat.(v)))
+                find_epoly(Potential(BigFloat.(v)), l)
             end
             @test eltype(e_bf) == BigFloat
             @test length(e_bf) == length(e_r)
@@ -299,8 +299,8 @@ end
         end
 
         # Float64 is adequate at low order (measured worst error ≈ 1e-12).
-        e_f = find_epoly(10, Potential([0.5, 0.0, 1.0]))
-        e_r = find_epoly(10, Potential([1//2, 0//1, 1//1]))
+        e_f = find_epoly(Potential([0.5, 0.0, 1.0]), 10)
+        e_r = find_epoly(Potential([1//2, 0//1, 1//1]), 10)
         for (a, b) in zip(e_f, e_r)
             @test isapprox(a, Float64(b); rtol = 1e-10)
         end
@@ -330,7 +330,7 @@ end
             @test_throws ArgumentError ε_l(pot_64, 0, 4)
             @test_throws ArgumentError A_kl(pot_64, 0, 2, 2)
             @test_throws ArgumentError fill_Akl!(initialize_Akl_eps(pot_64, 0, 4)..., pot_64, 0, 4)
-            @test_throws ArgumentError find_epoly(4, pot_64)
+            @test_throws ArgumentError find_epoly(pot_64, 4)
             @test_throws ArgumentError eigenstate_coeffs(pot_64, 0, 4)
             @test precision(ε_l(Potential(BigFloat.([0.5, 0.0, 1.0])), 0, 4)) == 256
         end
@@ -374,13 +374,13 @@ end
         # Issue #21: the odd-order zero shortcut must not skip the context check.
         pot_64 = setprecision(() -> Potential(BigFloat.([0.5, 0.0, 1.0])), 64)
         setprecision(256) do
-            @test_throws ArgumentError find_epoly(3, pot_64)
+            @test_throws ArgumentError find_epoly(pot_64, 3)
         end
         pot_bf = Potential(BigFloat.([0.5, 0.0, 1.0]))
         setrounding(BigFloat, RoundUp) do
-            @test_throws ArgumentError find_epoly(3, pot_bf)
+            @test_throws ArgumentError find_epoly(pot_bf, 3)
         end
-        e3 = setprecision(() -> find_epoly(3, pot_64), 64)
+        e3 = setprecision(() -> find_epoly(pot_64, 3), 64)
         @test e3 == zeros(BigFloat, 3)
         @test eltype(e3) == BigFloat
     end
@@ -402,7 +402,7 @@ end
         pot6 = Potential([0.5, 0.0, 0.0, 0.0, 1.0])
         # find_epoly + evaluate_epoly must round-trip ε_l for several (ν, l).
         for l in (0, 2, 4)
-            epoly = find_epoly(l, pot6)
+            epoly = find_epoly(pot6, l)
             for ν in 0:3
                 @test evaluate_epoly(ν, epoly) ≈ ε_l(pot6, ν, l)
             end
@@ -421,7 +421,7 @@ end
     @testset "Octic potential (V = x²/2 + x⁸)" begin
         pot8 = Potential([0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0])
         for l in (0, 2, 4)
-            epoly = find_epoly(l, pot8)
+            epoly = find_epoly(pot8, l)
             for ν in 0:2
                 @test evaluate_epoly(ν, epoly) ≈ ε_l(pot8, ν, l)
             end
@@ -622,16 +622,20 @@ end
     @testset "find_epoly returns an all-zero vector at odd order" begin
         # Odd-order corrections vanish identically; find_epoly short-circuits
         # to zeros sized to match the next-lower even order (order ÷ 2 + 2).
-        e3 = find_epoly(3, pot)
-        @test length(e3) == 3            # == length(find_epoly(2, pot))
+        e3 = find_epoly(pot, 3)
+        @test length(e3) == 3            # == length(find_epoly(pot, 2))
         @test all(iszero, e3)
         @test eltype(e3) == Float64
         # Exact arithmetic: odd order returns exact rational zeros.
         pot_r = Potential([1//2, 0//1, 1//1])
-        e5 = find_epoly(5, pot_r)
+        e5 = find_epoly(pot_r, 5)
         @test length(e5) == 4            # 5 ÷ 2 + 2
         @test all(iszero, e5)
         @test eltype(e5) == Rational{BigInt}
+    end
+
+    @testset "find_epoly(order, pot) is deprecated" begin
+        @test (@test_deprecated find_epoly(2, pot)) == find_epoly(pot, 2)
     end
 
     @testset "epoly_taylor_derivatives BigInt-factorial branch (k ≥ 20)" begin

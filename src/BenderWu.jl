@@ -61,7 +61,7 @@ shared safely across threads.
 pot   = Potential([0.5, 0.0, 1.0])        # Float64, V(x) = 0.5x² + x⁴
 pot   = Potential([2 => 0.5, 4 => 1.0])   # same potential via power => coeff pairs
 pot_r = Potential([1//2, 0//1, 1//1])     # Rational — auto-promoted to Rational{BigInt}
-epoly = find_epoly(2, pot)
+epoly = find_epoly(pot, 2)
 ```
 """
 struct Potential{T}
@@ -487,7 +487,7 @@ function eigenstate_coeffs(pot::Potential, ν::Int, l::Int)
 end
 
 """
-    find_epoly(order, pot)
+    find_epoly(pot, order)
 
 Return the coefficients of the energy polynomial ε^(order)(ν) at perturbation
 order `order`.
@@ -525,11 +525,11 @@ the target context. Calling [`clear_cache!`](@ref) does not change this binding.
 # Example
 ```julia
 pot   = Potential([0.5, 0.0, 1.0])
-epoly = find_epoly(2, pot)          # first correction for quartic oscillator
+epoly = find_epoly(pot, 2)          # first correction for quartic oscillator
 evaluate_epoly(3, epoly)            # energy correction at ν = 3
 ```
 """
-function find_epoly(order::Int, pot::Potential)
+function find_epoly(pot::Potential, order::Int)
     _check_order(order)
     _check_context(pot)
     T = eltype(pot.vcoeffs)
@@ -563,6 +563,9 @@ function find_epoly(order::Int, pot::Potential)
     end
     return coeffs
 end
+
+# Before v1.2 the order came first. Keep that form working until the next major release.
+@deprecate find_epoly(order::Int, pot::Potential) find_epoly(pot, order)
 
 """
     epoly_taylor_derivatives(epoly)
