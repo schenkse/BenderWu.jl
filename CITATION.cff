@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "BenderWu.jl"
+abstract: "Perturbation series for one-dimensional quantum systems with polynomial potentials via the Bender-Wu recursion relations."
+authors:
+  - family-names: Schenk
+    given-names: Sebastian
+repository-code: "https://github.com/schenkse/BenderWu.jl"
+license: MIT

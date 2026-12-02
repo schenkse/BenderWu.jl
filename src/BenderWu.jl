@@ -48,6 +48,8 @@ it was constructed: `ω`, cached values and new computations all use that
 context. Calling `A_kl`, `ε_l`, `fill_Akl!` or `find_epoly` under a different
 `precision(BigFloat)` or `rounding(BigFloat)` throws an `ArgumentError`. To get
 more digits, construct a new `Potential` inside `setprecision(n) do … end`.
+Start from exact values: `BigFloat(0.1)` carries the rounding error of the
+`Float64` literal, while `BigFloat(1//10)` is correct at the working precision.
 
 Fields prefixed with an underscore (`_Akl_cache`, `_εl_cache`, `_cache_lock`,
 `_context`) are internal implementation details. They are not part of the public API and
@@ -322,7 +324,8 @@ pot = Potential([1//2, 0//1, 0//1, 0//1, 1//1, 0//1, 1//1])
 ε_l(pot, 0, 6)   # → 105//16
 ```
 
-See the "Energy corrections" section of the README for worked examples.
+See the "Conventions" section of the README for worked examples. To get many
+orders at fixed ν, [`fill_Akl!`](@ref) is much faster than calling `ε_l` per order.
 """
 function ε_l(pot::Potential{T}, ν::Int, l::Int) where T
     _check_context(pot)
