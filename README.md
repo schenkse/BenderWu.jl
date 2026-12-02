@@ -137,7 +137,7 @@ fill_Akl!(Akl, ε, pot, ν, N)
 ```
 
 At $N = 100$ in `Float64` this is about 100 times faster than calling `ε_l` order by order.
-You can reuse `Akl` and `ε` for other levels, orders or potentials, as long as they are at least as large as `initialize_Akl_eps` would make them.
+You can reuse `Akl` and `ε` for other levels, orders or potentials, as long as they are at least as large as `initialize_Akl_eps` would make them, have the potential's element type and do not overlap.
 
 ### Example: large-order growth
 
