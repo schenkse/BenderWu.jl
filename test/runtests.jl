@@ -580,6 +580,20 @@ end
         @test_throws ArgumentError initialize_Akl_eps(pot, -1, 4)
     end
 
+    @testset "fill_Akl! rejects unsupported buffers" begin
+        # Issue #19: overlapping storage corrupts the recurrence, and buffers of
+        # another element type silently drop exactness.
+        Akl, ε_arr = initialize_Akl_eps(pot, 0, 4)
+        Akl .= 7.0
+        ε_arr .= 7.0
+        Akl_copy, ε_copy = copy(Akl), copy(ε_arr)
+        @test_throws ArgumentError fill_Akl!(Akl, view(Akl, 1, :), pot, 0, 4)
+        @test_throws ArgumentError fill_Akl!(Akl, Float32.(ε_arr), pot, 0, 4)
+        @test_throws ArgumentError fill_Akl!(Akl, ε_arr, Potential([1//2, 0//1, 1//1]), 0, 4)
+        @test Akl == Akl_copy
+        @test ε_arr == ε_copy
+    end
+
     @testset "Iterative path with Rational coefficients (exact)" begin
         # All prior iterative-path tests use Float64. Cover the iterative path
         # under exact Rational{BigInt} arithmetic: results must be type-stable

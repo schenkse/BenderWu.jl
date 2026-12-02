@@ -387,9 +387,12 @@ Use `initialize_Akl_eps` to allocate arrays of the correct size. Buffers may
 be reused across levels, potentials and orders as long as they are at least as
 large as what `initialize_Akl_eps(pot, ν, maxorder)` allocates: both arrays are
 zeroed before filling, so the result matches a fresh allocation exactly.
+Both arrays must have element type `eltype(pot.vcoeffs)` and must not share
+storage (e.g. `ε = view(Akl, 1, :)`).
 
-Throws `ArgumentError` for negative `ν` or `maxorder` and `DimensionMismatch`
-for undersized buffers, before writing anything.
+Throws `ArgumentError` for negative `ν` or `maxorder`, a mismatched element
+type or overlapping buffers, and `DimensionMismatch` for undersized buffers,
+all before writing anything.
 
 Cells that vanish identically are skipped and left zero:
 
@@ -412,6 +415,12 @@ function fill_Akl!(Akl, ε, pot::Potential, ν::Int, maxorder::Int)
         throw(DimensionMismatch("Akl must be at least $rows×$cols, got $(join(size(Akl), '×'))"))
     length(ε) < cols &&
         throw(DimensionMismatch("ε must have length at least $cols, got $(length(ε))"))
+    (eltype(Akl) === T && eltype(ε) === T) ||
+        throw(ArgumentError("Akl and ε must have element type $T, got $(eltype(Akl)) and $(eltype(ε))"))
+    # The recurrence reads ε while writing Akl (and vice versa), so shared
+    # storage would silently corrupt its inputs.
+    Base.mightalias(Akl, ε) &&
+        throw(ArgumentError("Akl and ε must not share storage"))
     # The recurrence reads entries it never writes (padding rows, the k = ν row
     # for l > 0, entries beyond each order's support) and expects them zero.
     fill!(Akl, zero(T))
