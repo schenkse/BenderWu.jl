@@ -506,6 +506,9 @@ values of ν, computes divided differences (the Newton form), and converts to
 the monomial basis. Compared to a Vandermonde solve this is O(n²) instead of
 O(n³), and exact in rational arithmetic.
 
+The samples come from [`fill_Akl!`](@ref) with one reused buffer, so they equal
+[`ε_l`](@ref) exactly but do not fill the potential's `ε_l`/`A_kl` caches.
+
 Returns a zero vector for odd `order` (all odd-order corrections vanish).
 Throws `ArgumentError` for negative `order`.
 The element type matches `eltype(pot.vcoeffs)`; see Accuracy below before
@@ -550,7 +553,14 @@ function find_epoly(pot::Potential, order::Int)
         return zeros(T, order ÷ 2 + 2)
     end
     n = order ÷ 2 + 2
-    dd = [ε_l(pot, k, order) for k = 0:n-1]
+    # Sample ε_order(ν) at ν = 0…n−1. The buffer size is nondecreasing in ν, so
+    # one sized for ν = n−1 serves every level; fill_Akl! zeroes it each time.
+    Akl, ε = initialize_Akl_eps(pot, n - 1, order)
+    dd = similar(ε, n)
+    for ν = 0:n-1
+        fill_Akl!(Akl, ε, pot, ν, order)
+        dd[ν+1] = ε[order+1]
+    end
     # In-place divided differences for unit-spaced nodes 0..n-1: divide by k.
     for k = 1:n-1, i = n:-1:k+1
         dd[i] = (dd[i] - dd[i-1]) / k
