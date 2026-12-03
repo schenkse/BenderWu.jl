@@ -390,12 +390,13 @@ Use `initialize_Akl_eps` to allocate arrays of the correct size. Buffers may
 be reused across levels, potentials and orders as long as they are at least as
 large as what `initialize_Akl_eps(pot, ν, maxorder)` allocates: both arrays are
 zeroed before filling, so the result matches a fresh allocation exactly.
-Both arrays must have element type `eltype(pot.vcoeffs)` and must not share
-storage (e.g. `ε = view(Akl, 1, :)`).
+`Akl` must be a matrix and `ε` a vector, both with one-based indexing. Both
+must have element type `eltype(pot.vcoeffs)` and must not share storage
+(e.g. `ε = view(Akl, 1, :)`).
 
-Throws `ArgumentError` for negative `ν` or `maxorder`, a mismatched element
-type or overlapping buffers, and `DimensionMismatch` for undersized buffers,
-all before writing anything.
+Throws `ArgumentError` for negative `ν` or `maxorder`, non-one-based axes, a
+mismatched element type or overlapping buffers, and `DimensionMismatch` for
+undersized buffers, all before writing anything.
 
 Cells that vanish identically are skipped and left zero:
 
@@ -408,8 +409,10 @@ Cells that vanish identically are skipped and left zero:
 Array indexing is 1-based: `Akl[k+1, l+1]` holds the coefficient for index k
 at order l, and `ε[l+1]` holds the energy correction at order l.
 """
-function fill_Akl!(Akl, ε, pot::Potential, ν::Int, maxorder::Int)
+function fill_Akl!(Akl::AbstractMatrix, ε::AbstractVector, pot::Potential, ν::Int, maxorder::Int)
     _check_context(pot)
+    # The solver indexes Akl[k+1, l+1] and ε[n+1].
+    Base.require_one_based_indexing(Akl, ε)
     vcoeffs = pot.vcoeffs
     ω = pot.ω
     T = eltype(vcoeffs)
@@ -597,19 +600,15 @@ end
 """
     evaluate_epoly(n, epoly)
 
-Evaluate the energy polynomial `epoly` at quantum number `n`.
+Evaluate the energy polynomial `epoly` at `n`.
 
-`epoly` is a coefficient vector [c_0, c_1, ..., c_m] representing
-∑_k c_k · n^(k-1).
+`epoly` is a coefficient vector [c_0, c_1, ..., c_m], lowest power first,
+representing ∑_k c_k · n^k. `n` may be any number, e.g. a non-integer level
+such as `1//2`.
 """
-function evaluate_epoly(n::Int, epoly)
+function evaluate_epoly(n::Number, epoly)
     isempty(epoly) && throw(ArgumentError("epoly must be non-empty"))
-    T = typeof(epoly[1])
-    res = zero(T)
-    for k in length(epoly):-1:1
-        res = res * n + epoly[k]
-    end
-    return res
+    return evalpoly(n, epoly)
 end
 
 end # module BenderWu
