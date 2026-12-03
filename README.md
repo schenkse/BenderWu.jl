@@ -106,7 +106,7 @@ The coefficient type decides the arithmetic.
 Integer coefficients become `Float64`.
 `Rational{Int}` becomes `Rational{BigInt}`, so high orders cannot overflow.
 
-Each `Potential` caches what it computes.
+`A_kl` and `ε_l` cache their results on the `Potential`.
 Create one per potential and reuse it, also across threads.
 If memory runs short during a long sweep, `clear_cache!(pot)` empties the cache.
 
