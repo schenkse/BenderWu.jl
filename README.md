@@ -174,7 +174,8 @@ epoly_taylor_derivatives(p)   # [3//2, 3//1], the first and second derivative at
 
 Use exact or high-precision coefficients here, because fitting a polynomial to values at integer $\nu$ is ill-conditioned.
 For the quartic in `Float64`, the worst coefficient is off by about $10^{-12}$ at order 10, by $5 \times 10^{-6}$ at order 20, and by more than 100% at order 30.
-The polynomial still reproduces the energies at integer $\nu$; only its coefficients are wrong.
+The values suffer too: `find_epoly` samples $\nu = 0, \dots, l/2 + 1$, and at order 50 the `Float64` polynomial has a relative error of $6 \times 10^{-4}$ at the sampled level $\nu = 5$.
+Beyond the sampled levels it extrapolates poorly, with a relative error of about 90% at $\nu = 50$.
 With `BigFloat`, the bits you need grow with the order.
 At order 50 it takes about 160 bits for $\tfrac12 x^2 + x^4$ and 320 for $\tfrac12 x^2 + x^3 + x^4$.
 

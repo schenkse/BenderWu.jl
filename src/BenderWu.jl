@@ -258,10 +258,11 @@ end
 
 Return the wave function expansion coefficient A_{k,l}^(ν).
 
-These are the coefficients of the perturbative expansion of the ν-th eigenstate
-in the harmonic oscillator basis, at perturbation order `l`. They satisfy a
-recursive relation coupling different orders and indices; results are cached
-inside `pot`.
+The ν-th perturbed eigenstate is expanded as ψ_ν(x) = e^{-ω x² / 2}·∑_l g^l ∑_k
+A_{k,l}^(ν) · x^k, so A_{k,l}^(ν) is the coefficient of the monomial x^k at
+perturbation order `l` (see [`eigenstate_coeffs`](@ref) for the full table).
+They satisfy a recursive relation coupling different orders and indices;
+results are cached inside `pot`.
 
 Throws `ArgumentError` for negative `ν`. Negative `k` and `l` are valid
 boundary arguments of the recurrence.
@@ -269,6 +270,7 @@ boundary arguments of the recurrence.
 Boundary conditions:
 - Returns `zero` for k < 0, l < 0, or k > K_l^(ν)
 - Returns `one` for k == ν, l == 0 (normalisation)
+- Returns `zero` for k == ν, l > 0 (higher orders do not change the x^ν coefficient)
 """
 function A_kl(pot::Potential{T}, ν::Int, k::Int, l::Int) where T
     _check_context(pot)
@@ -512,10 +514,12 @@ using floating-point potentials at high order.
 # Accuracy
 Recovering monomial coefficients from samples at ν = 0…n−1 is
 ill-conditioned: low coefficients barely affect the large-ν samples. In
-floating point the coefficients lose accuracy quickly with order, even
-though evaluating them at integer ν still reproduces ε_l. For
+floating point the coefficients lose accuracy quickly with order. For
 `V = x²/2 + x⁴` in `Float64`, the worst coefficient relative error is about
-1e-12 at order 10, 5e-6 at order 20, and above 1 at order 30.
+1e-12 at order 10, 5e-6 at order 20, and above 1 at order 30. The polynomial's
+values suffer too, even at the sampled levels ν = 0…order/2+1: at order 50 the
+relative error is 6e-4 at ν = 5. Beyond the sampled levels it extrapolates
+poorly, with a relative error of about 0.9 at ν = 50.
 
 - `Rational` potentials are exact; use them when you need the coefficients.
 - With `BigFloat`, set the working precision deliberately (`setprecision`).
