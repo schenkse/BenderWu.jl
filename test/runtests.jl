@@ -72,6 +72,13 @@ end
         @test evaluate_epoly(2, epoly_r) isa Rational{BigInt}
     end
 
+    @testset "evaluate_epoly at non-integer levels" begin
+        # ε₂(ν) = 3/4 + 3ν/2 + 3ν²/2, so ε₂(1/2) = 15/8
+        epoly_r = find_epoly(Potential([1//2, 0//1, 1//1]), 2)
+        @test evaluate_epoly(1//2, epoly_r) == 15//8
+        @test evaluate_epoly(0.5, find_epoly(pot, 2)) ≈ 15/8
+    end
+
     @testset "Float64 and BigFloat caches are independent" begin
         pot_bf = Potential(BigFloat.([0.5, 0.0, 1.0]))
         @test ε_l(pot_bf, 0, 2) ≈ big(3)/4
@@ -591,6 +598,11 @@ end
         @test_throws ArgumentError fill_Akl!(Akl, Float32.(ε_arr), pot, 0, 4)
         @test_throws ArgumentError fill_Akl!(Akl, ε_arr, Potential([1//2, 0//1, 1//1]), 0, 4)
         @test Akl == Akl_copy
+        @test ε_arr == ε_copy
+        # Issue #44: a 3-D buffer passed the size checks and was zeroed before failing.
+        A3 = fill(7.0, size(Akl)..., 2)
+        @test_throws MethodError fill_Akl!(A3, ε_arr, pot, 0, 4)
+        @test all(==(7.0), A3)
         @test ε_arr == ε_copy
     end
 
