@@ -596,6 +596,7 @@ end
         Akl_copy, ε_copy = copy(Akl), copy(ε_arr)
         @test_throws ArgumentError fill_Akl!(Akl, view(Akl, 1, :), pot, 0, 4)
         @test_throws ArgumentError fill_Akl!(Akl, Float32.(ε_arr), pot, 0, 4)
+        @test_throws ArgumentError fill_Akl!(Float32.(Akl), ε_arr, pot, 0, 4)
         @test_throws ArgumentError fill_Akl!(Akl, ε_arr, Potential([1//2, 0//1, 1//1]), 0, 4)
         @test Akl == Akl_copy
         @test ε_arr == ε_copy
@@ -629,6 +630,8 @@ end
         # irrational. Must surface as ArgumentError, consistent with every
         # other construction-time validation failure.
         @test_throws ArgumentError Potential([1//3, 0//1, 1//1])
+        # 2·(1//4) = 1//2: square numerator, nonsquare denominator.
+        @test_throws ArgumentError Potential([1//4, 0//1, 1//1])
     end
 
     @testset "find_epoly returns an all-zero vector at odd order" begin
