@@ -106,7 +106,10 @@ end
         @test ε_l(pot68, 0, 6) == 105//16
         @test find_epoly(pot6, 2) == zeros(Rational{BigInt}, 3)
         @test find_epoly(pot8, 4) == zeros(Rational{BigInt}, 4)
-        # find_epoly samples ν = 0…3 at l = 4; ν = 4 checks the extrapolation.
+        # 6 passes the gcd check for orders 4 and 10 but cannot be formed.
+        pot6_12 = Potential([2 => 1//2, 6 => 1, 12 => 1])
+        @test find_epoly(pot6_12, 6) == zeros(Rational{BigInt}, 5)
+        # ν = 4 checks the polynomial outside the sample at ν = 0 and 1.
         @test evaluate_epoly(4, find_epoly(pot6, 4)) == ε_l(pot6, 4, 4)
     end
 
@@ -116,6 +119,7 @@ end
         @test max_k(pot_h, 3, 4) == 0
         @test ε_l(pot_h, 3, 0) == 21//4
         @test iszero(ε_l(pot_h, 3, 2))
+        @test find_epoly(pot_h, 0) == [3//4, 3//2]
         Akl, ε = initialize_Akl_eps(pot_h, 3, 4)
         fill_Akl!(Akl, ε, pot_h, 3, 4)
         @test ε == [21//4, 0, 0, 0, 0]
@@ -141,6 +145,8 @@ end
     @testset "fill_Akl! agrees exactly with recursive A_kl/ε_l" begin
         # One potential per order step d: harmonic (0), cubic+quartic (1),
         # quartic (2), quintic (3), sextic (4), sextic+octic (2 from {4, 6}).
+        # For quartic+nonic the degree bound drops from 12 to 9 between
+        # orders 6 and 7 (before adding ν), and orders 1, 3 and 5 vanish.
         # Buffers are pre-filled with junk, so skipped cells must be reset to
         # zero. Also covers odd orders, vanishing BW orders and eigenstate_coeffs.
         pots = [
@@ -150,6 +156,7 @@ end
             [1//2, 0//1, 0//1, 1//1],
             [1//2, 0//1, 0//1, 0//1, 1//1],
             [1//2, 0//1, 0//1, 0//1, 1//1, 0//1, 1//1],
+            [1//2, 0//1, 1//1, 0//1, 0//1, 0//1, 0//1, 1//1],
         ]
         maxorder = 12
         for vc in pots, ν in 0:3
@@ -219,9 +226,9 @@ end
             @test all(isapprox(a, BigFloat(b); rtol = BigFloat(10)^-30)
                       for (a, b) in zip(e_bf, e_r))
         end
-        # Float64 is adequate at low order (measured worst error ≈ 1e-12).
-        e_f = find_epoly(pot, 10)
-        e_r = find_epoly(Potential([1//2, 0//1, 1//1]), 10)
+        # Reflection-based sampling keeps the quartic fit accurate at order 20.
+        e_f = find_epoly(pot, 20)
+        e_r = find_epoly(Potential([1//2, 0//1, 1//1]), 20)
         @test length(e_f) == length(e_r)
         @test all(isapprox(a, Float64(b); rtol = 1e-10) for (a, b) in zip(e_f, e_r))
 
@@ -240,6 +247,22 @@ end
         end
         @test_throws ArgumentError evaluate_epoly(0, Float64[])
         @test (@test_deprecated find_epoly(2, pot)) == find_epoly(pot, 2)
+    end
+
+    @testset "Threaded polynomial sampling" begin
+        p = Potential([2 => 1//2, 3 => -1, 4 => 1//2])
+        for l in (12, 14)
+            epoly = find_epoly(p, l; threaded=true)
+            @test epoly == find_epoly(p, l)
+            # Check both reflection parities at a level outside the sample.
+            @test evaluate_epoly(8, epoly) == ε_l(p, 8, l)
+        end
+        setprecision(BigFloat, 128) do
+            setrounding(BigFloat, RoundDown) do
+                p_bf = Potential(BigFloat.([1//2, 1, 1]))
+                @test find_epoly(p_bf, 14; threaded=true) == find_epoly(p_bf, 14)
+            end
+        end
     end
 
     @testset "epoly_taylor_derivatives" begin
