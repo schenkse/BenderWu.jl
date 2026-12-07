@@ -242,6 +242,51 @@ end
         @test (@test_deprecated find_epoly(2, pot)) == find_epoly(pot, 2)
     end
 
+    @testset "Certified multimodular energies" begin
+        # Rational potentials take the modular path; it must reproduce the
+        # Rational{BigInt} recurrence exactly. Covers every order step, odd
+        # terms, negative and fractional coefficients, ω = 3/2 and ω = 2.
+        pots = [
+            [1//2],
+            [1//2, 1//1, 1//1],
+            [1//2, 0//1, 0//1, 1//1],
+            [1//2, 0//1, 0//1, 0//1, 1//1, 0//1, 1//1],
+            [9//8, 1//3, -2//7],
+            [2//1, 0//1, 1//5, -1//3, 1//11],
+        ]
+        for vc in pots
+            pot_vc = Potential(vc)
+            for ν in 0:3
+                Akl, ε = initialize_Akl_eps(pot_vc, ν, 12)
+                fill_Akl!(Akl, ε, pot_vc, ν, 12)
+                @test energy_coeffs(pot_vc, ν, 12) == ε
+            end
+            @test all(find_epoly(pot_vc, l) == BenderWu._epoly_sampled(pot_vc, l) for l in 2:2:10)
+        end
+        # Other element types return what fill_Akl! fills.
+        Akl, ε = initialize_Akl_eps(pot, 2, 10)
+        fill_Akl!(Akl, ε, pot, 2, 10)
+        @test energy_coeffs(pot, 2, 10) == ε
+        @test_throws ArgumentError energy_coeffs(pot, -1, 4)
+        @test_throws ArgumentError energy_coeffs(pot, 0, -1)
+
+        # Values that agree with a small wrong answer modulo the first primes
+        # (ε₂ = Q + 1/2 ≡ 1/2) must still come out exact.
+        Q = prod(big(BenderWu._prime(i)) for i in 1:12)
+        @test energy_coeffs(Potential([1//2, 0//1, (4Q + 2)//3]), 0, 2)[3] == Q + 1//2
+        @test find_epoly(Potential([1//2, 0//1, 4Q//3]), 2) == Q .* [1, 2, 2]
+
+        # Primes dividing a denominator or ω are skipped.
+        p = big(BenderWu._prime(1))
+        for vc in ([1//2, 0//1, 1//p], [p^2//2, 0//1, 1//1], [1//(2p^2), 0//1, 1//1])
+            pot_p = Potential(vc)
+            Akl, ε = initialize_Akl_eps(pot_p, 1, 6)
+            fill_Akl!(Akl, ε, pot_p, 1, 6)
+            @test energy_coeffs(pot_p, 1, 6) == ε
+            @test find_epoly(pot_p, 4) == BenderWu._epoly_sampled(pot_p, 4)
+        end
+    end
+
     @testset "epoly_taylor_derivatives" begin
         # ds[k] = k! · c_k; k ≥ 20 switches to BigInt factorials.
         epoly = [big(c)//1 for c in 1:22]

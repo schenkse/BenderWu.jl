@@ -5,7 +5,7 @@ module BenderWu
 
 export Potential, clear_cache!
 export max_k, A_kl, ε_l
-export initialize_Akl_eps, fill_Akl!, eigenstate_coeffs
+export initialize_Akl_eps, fill_Akl!, eigenstate_coeffs, energy_coeffs
 export find_epoly, epoly_taylor_derivatives, evaluate_epoly
 
 """
@@ -495,6 +495,43 @@ function eigenstate_coeffs(pot::Potential, ν::Int, l::Int)
 end
 
 """
+    energy_coeffs(pot, ν, N)
+
+Return the energy corrections ε_l^(ν) for l = 0…N as a vector, with order `l`
+in entry `l+1`. Equal to the `ε` that [`fill_Akl!`](@ref) fills, without the
+wave-function table.
+
+For rational potentials the result is exact and much faster than `fill_Akl!`:
+the recurrence runs modulo word-size primes, in parallel on all Julia threads,
+and the exact rationals are recovered by the Chinese remainder theorem. The
+number of primes follows from a proven bound on the size of the result, so no
+step is probabilistic. The derivation is in `docs/certified-energies.md`.
+
+Throws `ArgumentError` for negative `ν` or `N`.
+
+# Example
+```julia
+pot = Potential([1//2, 1//1, 1//1])   # V = x²/2 + x³ + x⁴
+ε = energy_coeffs(pot, 0, 150)       # exact, ε[l+1] holds order l
+```
+"""
+function energy_coeffs(pot::Potential, ν::Int, N::Int)
+    _check_context(pot)
+    _check_level(ν)
+    _check_order(N)
+    return _energy_coeffs(pot, ν, N)
+end
+
+function _energy_coeffs(pot::Potential, ν::Int, N::Int)
+    Akl, ε = initialize_Akl_eps(pot, ν, N)
+    fill_Akl!(Akl, ε, pot, ν, N)
+    return ε
+end
+_energy_coeffs(pot::Potential{Rational{BigInt}}, ν::Int, N::Int) =
+    N <= _MAX_MODULAR_ORDER ? _energy_coeffs_exact(pot, ν, N) :
+        invoke(_energy_coeffs, Tuple{Potential, Int, Int}, pot, ν, N)
+
+"""
     find_epoly(pot, order)
 
 Return the coefficients of the energy polynomial ε^(order)(ν) at perturbation
@@ -508,6 +545,9 @@ O(n³), and exact in rational arithmetic.
 
 The samples come from [`fill_Akl!`](@ref) with one reused buffer, so they equal
 [`ε_l`](@ref) exactly but do not fill the potential's `ε_l`/`A_kl` caches.
+For rational potentials the samples, the interpolation and the conversion run
+modulo many primes in parallel, and the exact coefficients are recovered with a
+certified bound; see [`energy_coeffs`](@ref).
 
 Returns a zero vector for odd `order` (all odd-order corrections vanish).
 Throws `ArgumentError` for negative `order`.
@@ -545,13 +585,22 @@ evaluate_epoly(3, epoly)            # energy correction at ν = 3
 function find_epoly(pot::Potential, order::Int)
     _check_order(order)
     _check_context(pot)
-    T = eltype(pot.vcoeffs)
     if isodd(order)
         # Size matches the even-order layout (order ÷ 2 + 2) so callers can
         # index uniformly across orders; entries are zero since odd-order
         # corrections vanish identically.
-        return zeros(T, order ÷ 2 + 2)
+        return zeros(eltype(pot.vcoeffs), order ÷ 2 + 2)
     end
+    return _find_epoly(pot, order)
+end
+
+_find_epoly(pot::Potential, order::Int) = _epoly_sampled(pot, order)
+_find_epoly(pot::Potential{Rational{BigInt}}, order::Int) =
+    2 <= order <= _MAX_MODULAR_ORDER ? _epoly_exact(pot, order) : _epoly_sampled(pot, order)
+
+# Energy polynomial at even `order` from samples of the iterative solver.
+function _epoly_sampled(pot::Potential, order::Int)
+    T = eltype(pot.vcoeffs)
     n = order ÷ 2 + 2
     # Sample ε_order(ν) at ν = 0…n−1. The buffer size is nondecreasing in ν, so
     # one sized for ν = n−1 serves every level; fill_Akl! zeroes it each time.
@@ -624,5 +673,7 @@ function evaluate_epoly(n::Number, epoly)
     isempty(epoly) && throw(ArgumentError("epoly must be non-empty"))
     return evalpoly(n, epoly)
 end
+
+include("exact.jl")
 
 end # module BenderWu
