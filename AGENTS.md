@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Julia implementation of the **Bender-Wu method** for computing perturbative energy levels of quantum systems with polynomial potentials (reference: arXiv:1608.08256). The project is a single-file implementation (`BenderWu.jl`).
+Julia implementation of the **Bender-Wu method** for computing perturbative energy levels of quantum systems with polynomial potentials (reference: arXiv:1608.08256). The implementation lives in `src/BenderWu.jl`, with the exact multimodular energy solver in `src/exact.jl`.
 
 ## Environment Setup
 
@@ -31,7 +31,7 @@ julia --project=. -e 'using Pkg; Pkg.test()'
 
 ## Architecture
 
-All code lives in `src/BenderWu.jl`. The algorithm computes perturbative corrections to energy eigenvalues $E_\nu$ of a Hamiltonian with potential given by `vcoeffs` (a vector where `vcoeffs[n]` is the coefficient of $x^{n+1}$ in the potential).
+The recurrence and the public API live in `src/BenderWu.jl`. The algorithm computes perturbative corrections to energy eigenvalues $E_\nu$ of a Hamiltonian with potential given by `vcoeffs` (a vector where `vcoeffs[n]` is the coefficient of $x^{n+1}$ in the potential).
 
 ### Key Abstractions
 
@@ -40,6 +40,7 @@ All code lives in `src/BenderWu.jl`. The algorithm computes perturbative correct
   - The first coefficient sets $\omega = \sqrt{2 \cdot \text{vcoeffs}[1]}$
 - **`ν`** — quantum number (energy level index, 0-based)
 - **`l`** — perturbation order (only even orders contribute; odd orders return zero)
+- **Exact energies** — for `Rational{BigInt}` potentials, `energy_coeffs` and `find_epoly` run the recurrence modulo word-size primes in parallel and recover the exact result by CRT (`src/exact.jl`). A bound proven in `docs/certified-energies.md` fixes the number of primes, so the result is certified. Keep the modular kernel `_eps_mod!` in sync with `fill_Akl!`.
 - Public queries reject negative `ν` and orders with an `ArgumentError` (`_check_level`, `_check_order`). `A_kl` accepts negative `k` and `l` and returns zero: the recurrence relies on these boundary values.
 
 ### Precision and numeric types

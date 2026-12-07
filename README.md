@@ -126,7 +126,19 @@ pot = Potential([2 => 0.5, 4 => 1.0])
 
 ### Many orders at once
 
-To get every order up to $N$ for one level, fill preallocated arrays with `fill_Akl!`:
+`energy_coeffs(pot, ν, N)` returns every energy coefficient up to order $N$ for one level, with order $l$ in entry $l + 1$:
+
+```julia
+pot = Potential([2 => 1//2, 3 => 1//1, 4 => 1//1])
+ε = energy_coeffs(pot, 0, 150)   # exact, in about 13 ms on 8 threads
+```
+
+For rational potentials it runs the recurrence modulo many primes, in parallel on all Julia threads, and recovers the exact result with a proven bound.
+At $N = 150$ this is about 40 times faster than exact rational arithmetic on one thread, and about 120 times faster on eight.
+`find_epoly` uses the same method.
+[docs/certified-energies.md](docs/certified-energies.md) has the derivation and the measurements.
+
+If you also need the wave-function coefficients, fill preallocated arrays with `fill_Akl!`:
 
 ```julia
 pot = Potential([2 => 1//2, 4 => 1//1])
@@ -221,6 +233,7 @@ Start from exact values as well.
 | `Potential(coeffs)` | a potential from `power => coefficient` pairs or a dense vector starting at $x^2$ |
 | `clear_cache!(pot)` | `pot` with its cache emptied |
 | `ε_l(pot, ν, l)` | the energy coefficient $\varepsilon_l^{(\nu)}$ |
+| `energy_coeffs(pot, ν, N)` | the energy coefficients $\varepsilon_l^{(\nu)}$ for $l \le N$, with order `l` in entry `l+1` |
 | `initialize_Akl_eps(pot, ν, N)` | zeroed arrays `(Akl, ε)` sized for orders up to `N` |
 | `fill_Akl!(Akl, ε, pot, ν, N)` | `nothing`, and fills $\varepsilon_l^{(\nu)}$ into `ε[l+1]` and $A_{k,l}^{(\nu)}$ into `Akl[k+1, l+1]` |
 | `find_epoly(pot, l)` | the coefficients of $\varepsilon_l^{(\nu)}$ as a polynomial in $\nu$ |
@@ -237,6 +250,8 @@ Every function has a docstring with the details; type `?ε_l` in the REPL.
 In exact rational arithmetic and up to order 50, BenderWu.jl is between 4 and 300 times faster than the Mathematica package `BenderWu.m` by Sulejmanpasic and Ünsal, depending on the potential and the order.
 The quartic ground state to order 50 takes 14 ms here and 110 ms in Mathematica.
 [BENCHMARKS.md](BENCHMARKS.md) has the full comparison, and [benchmark/README.md](benchmark/README.md) explains how to rerun it.
+These benchmarks time `fill_Akl!`.
+`energy_coeffs` computes the same energies much faster, see [docs/certified-energies.md](docs/certified-energies.md).
 
 ## References
 
