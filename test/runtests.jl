@@ -285,6 +285,14 @@ end
             @test energy_coeffs(pot_p, 1, 6) == ε
             @test find_epoly(pot_p, 4) == BenderWu._epoly_sampled(pot_p, 4)
         end
+
+        # The folded reduction agrees with division over the full UInt128 range.
+        for i in (1, 100, 2000)
+            q = BenderWu._prime(i)
+            xs = [typemax(UInt128), UInt128(q - 1)^2, UInt128(q), zero(UInt128),
+                  rand(UInt128, 200)...]
+            @test all(BenderWu._reduce(x, q) == x % q for x in xs)
+        end
     end
 
     @testset "epoly_taylor_derivatives" begin

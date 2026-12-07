@@ -16,15 +16,30 @@ const _PBITS = 57
 # orders up to this limit never wrap around.
 const _MAX_MODULAR_ORDER = 2^14 - 2
 
-@inline _mulmod(a::UInt64, b::UInt64, p::UInt64) = (widemul(a, b) % p) % UInt64
+# The solver's primes have the form p = 2^57 − c with c < 2^20, so x mod p
+# follows from 2^57 ≡ c by two folds instead of a 128-bit division.
+const _FOLD_LIMIT = UInt64(1) << 20
+
+@inline function _reduce(x::UInt128, p::UInt64)
+    mask = (UInt64(1) << _PBITS) - 1
+    c = mask + 1 - p
+    t = (x & mask) + UInt128(c) * (x >> _PBITS)               # < 2^92
+    w = (t % UInt64 & mask) + c * (t >> _PBITS) % UInt64      # < 2^57 + 2^55 < 2p
+    return w >= p ? w - p : w
+end
+
+@inline _mulmod(a::UInt64, b::UInt64, p::UInt64) = _reduce(widemul(a, b), p)
+@inline _addmod(a::UInt64, b::UInt64, p::UInt64) = (s = a + b; s >= p ? s - p : s)
 @inline _submod(a::UInt64, b::UInt64, p::UInt64) = a >= b ? a - b : a + p - b
 
-function _powmod(a::UInt64, e::Integer, p::UInt64)
+# Modular power for any odd modulus n < 2^63, used by the primality test.
+function _powmod(a::UInt64, e::Integer, n::UInt64)
+    mul(x, y) = (widemul(x, y) % n) % UInt64
     r = one(UInt64)
-    a %= p
+    a %= n
     while e > 0
-        isodd(e) && (r = _mulmod(r, a, p))
-        a = _mulmod(a, a, p)
+        isodd(e) && (r = mul(r, a))
+        a = mul(a, a)
         e >>= 1
     end
     return r
@@ -63,7 +78,7 @@ function _isprime64(n::UInt64)
         x = _powmod(UInt64(a), d, n)
         (x == 1 || x == n - 1) && continue
         for _ in 1:s-1
-            x = _mulmod(x, x, n)
+            x = (widemul(x, x) % n) % UInt64
             x == n - 1 && break
         end
         x == n - 1 || return false
@@ -79,6 +94,8 @@ function _prime(i::Int)
     lock(_PRIMES_LOCK) do
         c = isempty(_PRIMES) ? (UInt64(1) << _PBITS) - 1 : _PRIMES[end] - 2
         while length(_PRIMES) < i
+            (UInt64(1) << _PBITS) - c < _FOLD_LIMIT ||
+                error("internal: ran out of primes of the form 2^$_PBITS − c with c < 2^20")
             _isprime64(c) && push!(_PRIMES, c)
             c -= 2
         end
@@ -137,10 +154,18 @@ function _energy_certificate(pot::Potential{Rational{BigInt}}, level_norm::Int, 
     mmax = 3 * (N ÷ 2)
     B = Vector{BigInt}(undef, mmax + 1)        # B[m+1] = B_m
     B[1] = level_norm + (N >= 1 ? w[1] : 0)
+    # The convolution is symmetric, so sum half of it in place and double.
+    conv, tmp = big(0), big(0)
     for m in 1:mmax
-        conv = big(0)
-        for g in 0:m-1
-            conv += B[g+1] * B[m-g]
+        Base.GMP.MPZ.set_si!(conv, 0)
+        for g in 0:(m-2)÷2
+            Base.GMP.MPZ.mul!(tmp, B[g+1], B[m-g])
+            Base.GMP.MPZ.add!(conv, tmp)
+        end
+        Base.GMP.MPZ.mul_2exp!(conv, 1)
+        if isodd(m)
+            Base.GMP.MPZ.mul!(tmp, B[(m+1)÷2], B[(m+1)÷2])
+            Base.GMP.MPZ.add!(conv, tmp)
         end
         B[m+1] = Δ * B[m] + conv + (m + 1 <= N ? w[m+1] : 0)
     end
@@ -200,7 +225,7 @@ function _eps_mod!(ε::Vector{UInt64}, At::Matrix{UInt64}, pot::Potential{Ration
                 for n = 1:min(l, nv - 1, ν - 2)
                     acc += widemul(v[n+1], At[l-n+1, ν-n-1])
                 end
-                e = _submod(UInt64(acc % p), _mulmod(hν, At[l+1, ν+3], p), p)
+                e = _submod(_reduce(acc, p), _mulmod(hν, At[l+1, ν+3], p), p)
                 ε[l+1] = e
                 ε2[l+1] = _mulmod(UInt64(2), e, p)
             end
@@ -224,7 +249,7 @@ end
         for n = 1:min(l, nv - 1, k - 2)
             neg += widemul(v2[n+1], At[l-n+1, k-n-1])
         end
-        return _mulmod(_submod(UInt64(pos % p), UInt64(neg % p), p), invd[k+1], p)
+        return _mulmod(_submod(_reduce(pos, p), _reduce(neg, p), p), invd[k+1], p)
     end
 end
 
@@ -323,10 +348,10 @@ function _newton_to_monomial!(c, dd, p::UInt64)
     len = 1
     for k = n-1:-1:1
         for j = len:-1:1
-            c[j+1] = (c[j+1] + c[j]) % p
+            c[j+1] = _addmod(c[j+1], c[j], p)
             c[j] = _submod(zero(UInt64), _mulmod(UInt64(k - 1), c[j], p), p)
         end
-        c[1] = (c[1] + dd[k]) % p
+        c[1] = _addmod(c[1], dd[k], p)
         len += 1
     end
     return c

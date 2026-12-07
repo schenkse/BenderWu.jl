@@ -15,6 +15,7 @@ Run the unchanged recurrence modulo many primes $p < 2^{57}$ in `UInt64`.
 Sums of products accumulate in `UInt128`.
 At order $l$ an accumulator sums at most $l + 1$ products below $2^{114}$, so orders up to $2^{14} - 2$ never wrap around; higher orders fall back to the rational path.
 Each cell costs two reductions and one modular multiplication by the precomputed inverse of $2\omega(k-\nu)$.
+The primes have the form $p = 2^{57} - c$ with $c < 2^{20}$, so a reduction folds the high bits back with $2^{57} \equiv c$ instead of dividing.
 Primes are independent and run in parallel on all Julia threads.
 For `find_epoly`, each prime samples $\varepsilon_l(\nu)$ at $\nu = 0, \dots, l/2+1$, then computes divided differences and the monomial coefficients modulo $p$.
 
@@ -189,13 +190,13 @@ Every result is identical to the `Rational{BigInt}` path.
 
 | Quantity | `Rational{BigInt}` | 1 thread | 8 threads |
 |---|---:|---:|---:|
-| $\varepsilon_l$, quartic, $\nu = 0$, $N = 150$ | 350 ms | 17 ms | 7.4 ms |
-| $\varepsilon_l$, $\nu = 0$, $N = 50$ | 27 ms | 1.5 ms | 0.86 ms |
-| $\varepsilon_l$, $\nu = 0$, $N = 150$ | 1.65 s | 40 ms | 13 ms |
-| $\varepsilon_l$, $\nu = 5$, $N = 150$ | 1.95 s | 43 ms | 14 ms |
-| $\varepsilon_l$, $\nu = 0$, $N = 300$ | 23.5 s | 450 ms | 106 ms |
-| `find_epoly`, order 40 | 490 ms | 13 ms | 2.4 ms |
-| `find_epoly`, order 80 | 10.0 s | 211 ms | 31 ms |
+| $\varepsilon_l$, quartic, $\nu = 0$, $N = 150$ | 350 ms | 9.3 ms | 3.3 ms |
+| $\varepsilon_l$, $\nu = 0$, $N = 50$ | 27 ms | 0.68 ms | 0.45 ms |
+| $\varepsilon_l$, $\nu = 0$, $N = 150$ | 1.65 s | 22 ms | 5.2 ms |
+| $\varepsilon_l$, $\nu = 5$, $N = 150$ | 1.95 s | 25 ms | 5.4 ms |
+| $\varepsilon_l$, $\nu = 0$, $N = 300$ | 23.5 s | 305 ms | 59 ms |
+| `find_epoly`, order 40 | 490 ms | 5.1 ms | 1.1 ms |
+| `find_epoly`, order 80 | 10.0 s | 99 ms | 15 ms |
 
 At small orders the two paths take tens of microseconds each, so there is no fallback for small $N$.
 
