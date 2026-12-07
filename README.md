@@ -101,7 +101,7 @@ The coefficient type decides the arithmetic.
 |---|---|---|---|
 | `Rational`, e.g. `1//2` | exact | exact coefficients at any order | $2 c_2$ must be the square of a rational, so that $\omega$ is rational |
 | `BigFloat` | any precision you set | high orders when $\omega$ is irrational | build the potential inside `setprecision`, see [Precision](#precision) |
-| `Float64` | double precision | quick checks at low order | polynomial fits in $\nu$ go wrong by order 30, see [below](#energy-as-a-polynomial-in-ν) |
+| `Float64` | double precision | quick checks at low order | polynomial fits in $\nu$ lose accuracy with order, see [below](#energy-as-a-polynomial-in-ν) |
 
 Integer coefficients become `Float64`.
 `Rational{Int}` becomes `Rational{BigInt}`, so high orders cannot overflow.
@@ -136,7 +136,8 @@ fill_Akl!(Akl, ε, pot, ν, N)
 ε[9] == ε_l(pot, ν, 8)   # true, ε[l+1] holds order l
 ```
 
-At $N = 100$ in `Float64` this is about 100 times faster than calling `ε_l` order by order.
+The iterative solver skips orders and coefficients that must vanish and avoids recursive cache lookups.
+For the quartic ground state through BW order 100 in `Float64`, one iterative sweep took about 67 μs versus 3.5 ms for querying each order with `ε_l` on a fresh potential. These are warmed medians on an Apple M1 Pro with Julia 1.13.4.
 You can reuse `Akl` and `ε` for other levels, orders or potentials, as long as they are at least as large as `initialize_Akl_eps` would make them, have the potential's element type and do not overlap.
 
 ### Example: large-order growth
@@ -172,12 +173,11 @@ evaluate_epoly(3, p)          # 75//4, equal to ε_l(pot, 3, 2)
 epoly_taylor_derivatives(p)   # [3//2, 3//1], the first and second derivative at ν = 0
 ```
 
-Use exact or high-precision coefficients here, because fitting a polynomial to values at integer $\nu$ is ill-conditioned.
-For the quartic in `Float64`, the worst coefficient is off by about $10^{-12}$ at order 10, by $5 \times 10^{-6}$ at order 20, and by more than 100% at order 30.
-The values suffer too: `find_epoly` samples $\nu = 0, \dots, l/2 + 1$, and at order 50 the `Float64` polynomial has a relative error of $6 \times 10^{-4}$ at the sampled level $\nu = 5$.
-Beyond the sampled levels it extrapolates poorly, with a relative error of about 90% at $\nu = 50$.
-With `BigFloat`, the bits you need grow with the order.
-At order 50 it takes about 160 bits for $\tfrac12 x^2 + x^4$ and 320 for $\tfrac12 x^2 + x^3 + x^4$.
+The parity of the polynomial in $\nu+\tfrac12$ lets `find_epoly` use about half as many sample levels as there are coefficients.
+Pass `threaded=true` to sample levels in parallel when Julia has multiple threads. Each worker uses its own work buffer.
+
+Recovering monomial coefficients becomes ill-conditioned at high orders even with this symmetry.
+Use rational coefficients for exact results, or check a `BigFloat` calculation by repeating it at higher precision.
 
 ### Wave functions
 
@@ -223,7 +223,7 @@ Start from exact values as well.
 | `ε_l(pot, ν, l)` | the energy coefficient $\varepsilon_l^{(\nu)}$ |
 | `initialize_Akl_eps(pot, ν, N)` | zeroed arrays `(Akl, ε)` sized for orders up to `N` |
 | `fill_Akl!(Akl, ε, pot, ν, N)` | `nothing`, and fills $\varepsilon_l^{(\nu)}$ into `ε[l+1]` and $A_{k,l}^{(\nu)}$ into `Akl[k+1, l+1]` |
-| `find_epoly(pot, l)` | the coefficients of $\varepsilon_l^{(\nu)}$ as a polynomial in $\nu$ |
+| `find_epoly(pot, l; threaded=false)` | the coefficients of $\varepsilon_l^{(\nu)}$ as a polynomial in $\nu$ |
 | `evaluate_epoly(ν, p)` | the polynomial `p` at `ν` |
 | `epoly_taylor_derivatives(p)` | the derivatives of `p` at $\nu = 0$, with the `k`-th derivative in entry `k` |
 | `eigenstate_coeffs(pot, ν, N)` | the wave-function coefficients $A_{k,l}^{(\nu)}$ for $l \le N$ in `Akl[k+1, l+1]` |
