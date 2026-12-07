@@ -130,11 +130,11 @@ pot = Potential([2 => 0.5, 4 => 1.0])
 
 ```julia
 pot = Potential([2 => 1//2, 3 => 1//1, 4 => 1//1])
-ε = energy_coeffs(pot, 0, 150)   # exact, in about 13 ms on 8 threads
+ε = energy_coeffs(pot, 0, 150)   # exact, in about 5 ms on 8 threads
 ```
 
 For rational potentials it runs the recurrence modulo many primes, in parallel on all Julia threads, and recovers the exact result with a proven bound.
-At $N = 150$ this is about 40 times faster than exact rational arithmetic on one thread, and about 120 times faster on eight.
+At $N = 150$ this is about 70 times faster than exact rational arithmetic on one thread, and about 300 times faster on eight.
 `find_epoly` uses the same method.
 [docs/certified-energies.md](docs/certified-energies.md) has the derivation and the measurements.
 
