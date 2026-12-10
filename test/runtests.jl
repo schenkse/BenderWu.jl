@@ -171,6 +171,14 @@ end
         end
     end
 
+    @testset "Recursive A_kl skips vanishing energy terms" begin
+        # ε_l overflows Float64 well below order 240. The degree bound zeroes
+        # every energy term of this top monomial, whose value is 1/120!.
+        a = A_kl(Potential([0.5, 0.0, 4.0]), 0, 480, 240)
+        @test a == eigenstate_coeffs(Potential([0.5, 0.0, 4.0]), 0, 240)[481, 241]
+        @test a ≈ 1 / factorial(big(120))
+    end
+
     @testset "eigenstate_coeffs layout and element type" begin
         # Akl[k+1, l+1] = A_kl(pot, ν, k, l), sized like initialize_Akl_eps.
         for p in (pot, Potential([1//2, 0//1, 1//1]), Potential(BigFloat.([1//2, 0, 1])))
