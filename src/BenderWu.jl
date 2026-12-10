@@ -421,9 +421,7 @@ end
     end
     for n in pot._active_orders
         n > min(l, k-2) && break
-        # Add the negated product, as the doubled form did, so that results
-        # also agree under directed BigFloat rounding.
-        value += (-pot.vcoeffs[n+1]) * Akl[k-n-1, l-n+1]
+        value -= pot.vcoeffs[n+1] * Akl[k-n-1, l-n+1]
     end
     return value / denominator
 end
