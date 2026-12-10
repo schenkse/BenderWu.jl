@@ -303,7 +303,10 @@ end
             @test ds == eltype(epoly).(expected)
         end
         # The output type comes from all coefficients, not just the first.
-        @test epoly_taylor_derivatives(Real[1, 0.5]) == [0.5]
+        ds = epoly_taylor_derivatives(Real[1, 0.5])
+        @test ds isa Vector{Float64} && ds == [0.5]
+        # Float64 results must not depend on the BigFloat working precision.
+        @test setprecision(() -> epoly_taylor_derivatives([0.0, 0.1]), BigFloat, 24) == [0.1]
         @test_throws ArgumentError epoly_taylor_derivatives(Float64[])
     end
 

@@ -664,12 +664,12 @@ function epoly_taylor_derivatives(epoly)
     isempty(epoly) && throw(ArgumentError("epoly must be non-empty"))
     T = mapreduce(typeof, promote_type, epoly)
     ds = Vector{T}(undef, length(epoly)-1)
-    # Accumulate k! as a BigInt so it never overflows; storing into `ds`
-    # converts each product back to T.
+    # Accumulate k! as a BigInt so it never overflows, and convert it to T
+    # before multiplying, so the product never depends on BigFloat precision.
     fact = big(1)
     for k in eachindex(ds)
         fact *= k
-        ds[k] = fact * epoly[k+1]
+        ds[k] = T(fact) * epoly[k+1]
     end
     return ds
 end
