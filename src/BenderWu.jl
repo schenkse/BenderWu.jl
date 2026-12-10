@@ -69,7 +69,6 @@ struct Potential{T}
     vcoeffs::Vector{T}
     ω::T
     _active_orders::Vector{Int}
-    _order_step::Int
     _context::Union{Nothing, Tuple{Int, RoundingMode}}
 end
 
@@ -103,13 +102,7 @@ function Potential(vcoeffs::AbstractVector{T}) where T
         "ω = √(2·vcoeffs[1]) is not finite: 2·vcoeffs[1] overflows $S " *
         "for vcoeffs[1] = $(vc[1])"))
     active_orders = findall(!iszero, @view vc[2:end])
-    Potential(
-        vc,
-        ω,
-        active_orders,
-        foldl(gcd, active_orders; init=0),
-        _numeric_context(S),
-    )
+    Potential(vc, ω, active_orders, _numeric_context(S))
 end
 
 # Element type a Potential stores for input eltype T. Integers become floats
@@ -180,12 +173,6 @@ function _max_k(pot::Potential, ν::Int, l::Int)
     l < L ? (iszero(l) ? ν : 0) : ν + (L + 2) * (l ÷ L) + l % L
 end
 
-# The gcd of the active indices divides every positive order that can occur.
-function _possible_order(pot::Potential, l::Int)
-    d = pot._order_step
-    return d > 0 && l >= first(pot._active_orders) && iszero(l % d)
-end
-
 # Wave-function degree relative to ν. Each perturbation x^(n+2) at order n
 # raises the bound by n+2. The energy convolution keeps the degree of an
 # earlier column, which is covered by that bound since its energy order is
@@ -230,18 +217,14 @@ function _check_context(pot::Potential{T}) where T
         "under the target precision, ideally from exact inputs."))
 end
 
-@inline function _add_potential_terms(value, getA::FA, active_orders, weight::FW, k, l) where {FA, FW}
-    limit = min(l, k-2)
-    for (i, n) in enumerate(active_orders)
-        n > limit && break
-        value += weight(i, n) * getA(k-n-2, l-n)
+# Energy correction ε_l from the recurrence at k = ν, where A(ν, l) = 0 for l > 0.
+@inline function _eps_update(Akl, pot::Potential, ν::Int, l::Int)
+    ε = -(ν+2) * (ν+1) ÷ 2 * Akl[ν+3, l+1]
+    for n in pot._active_orders
+        n > min(l, ν-2) && break
+        ε += pot.vcoeffs[n+1] * Akl[ν-n-1, l-n+1]
     end
-    return value
-end
-
-@inline function _eps_update(getA::FA, pot::Potential, ν::Int, l::Int) where {FA}
-    ε = -(ν+2) * (ν+1) ÷ 2 * getA(ν+2, l)
-    return _add_potential_terms(ε, getA, pot._active_orders, (i, n) -> pot.vcoeffs[n+1], ν, l)
+    return ε
 end
 
 """
@@ -269,8 +252,8 @@ function A_kl(pot::Potential{T}, ν::Int, k::Int, l::Int) where T
     # Answer structural zeros and the normalisation without solving.
     (k < 0 || l < 0 || isodd(k+l+ν)) && return zero(T)
     k == ν && return iszero(l) ? one(T) : zero(T)
-    l > 0 && !_possible_order(pot, l) && return zero(T)
-    k > _max_k(pot, ν, l) && return zero(T)
+    bound = last(_relative_degrees(pot, l))
+    (bound < 0 || k - ν > bound) && return zero(T)
     return eigenstate_coeffs(pot, ν, l)[k+1, l+1]
 end
 
@@ -315,21 +298,22 @@ function ε_l(pot::Potential{T}, ν::Int, l::Int) where T
     _check_level(ν)
     _check_order(l)
     iszero(l) && return pot.ω * (ν + one(T)/2)
-    (isodd(l) || !_possible_order(pot, l)) && return zero(T)
+    (isodd(l) || last(_relative_degrees(pot, l)) < 0) && return zero(T)
     return energy_coeffs(pot, ν, l)[l+1]
 end
 
 # Minimum buffer size `(rows, cols)` for the iterative solver at quantum number
 # `ν` up to order `l`: `Akl` needs at least `rows × cols` and `ε` at least `cols`
 # entries. `max_k` is nondecreasing in `l` once floored at ν, so the size at the
-# highest order covers every lower one.
+# highest order covers every lower one. Throws `ArgumentError` for negative `ν`
+# or `l`.
 function _buffer_size(pot::Potential, ν::Int, l::Int)
     _check_level(ν)
     _check_order(l)
     # max(ν, …): pure harmonic potentials have max_k = 0 for l > 0, but the
     # boundary condition still writes Akl[ν+1, 1].
     # +3: one for the 1-based offset, two for the A(k+2, l) read at k = K_l.
-    return max(ν, max_k(pot, ν, l)) + 3, l + 1
+    return max(ν, _max_k(pot, ν, l)) + 3, l + 1
 end
 
 """
@@ -402,12 +386,11 @@ function fill_Akl!(Akl::AbstractMatrix, ε::AbstractVector, pot::Potential, ν::
     Base.mightalias(Akl, ε) &&
         throw(ArgumentError("Akl and ε must not share storage"))
 
-    plan = _iterative_plan(pot, _relative_degrees(pot, maxorder))
-    twice_ε = _energy_buffer(T, maxorder+1)
-    return _fill_Akl!(Akl, ε, twice_ε, pot, ν, plan)
+    return _fill_Akl!(Akl, ε, pot, ν, _iterative_plan(_relative_degrees(pot, maxorder)))
 end
 
-function _iterative_plan(pot, degrees)
+# Precomputed loop bounds for `_fill_Akl!`, from the degrees of `_relative_degrees`.
+function _iterative_plan(degrees)
     energy_orders = [l for l in 2:2:length(degrees)-1 if degrees[l+1] >= 0]
     # First order whose degree bound reaches each k-ν. Later bounds can
     # decrease for sparse potentials, so the kernel also checks each column.
@@ -420,27 +403,30 @@ function _iterative_plan(pot, degrees)
             largest = bound
         end
     end
-    potential_factors = [-2 * pot.vcoeffs[n+1] for n in pot._active_orders]
-    return (; degrees, energy_orders, first_order, potential_factors)
+    return (; degrees, energy_orders, first_order)
 end
 
-_energy_buffer(T, cols) = Vector{typeof(2 * zero(T))}(undef, cols)
-
-@inline function _iterative_A_kl(getA::FA, twice_ε, pot, plan, denominator, ν, k, l) where {FA}
-    value = (k+2) * (k+1) * getA(k+2, l)
+# A(k, l) from the recurrence
+#   ω(k-ν)·A(k, l) = (k+2)(k+1)/2·A(k+2, l) + Σₙ ε_n·A(k, l-n) - Σₙ v_n·A(k-n-2, l-n),
+# with v_n = vcoeffs[n+1]; `denominator` is ω(k-ν). Reads only entries the
+# solver has already written or zeroed.
+@inline function _iterative_A_kl(Akl, ε, pot, plan, denominator, ν, k, l)
+    value = (k+2) * (k+1) ÷ 2 * Akl[k+3, l+1]
     limit = k > ν ? l - plan.first_order[k-ν+1] : l
     for n in plan.energy_orders
         n > limit && break
         bound = plan.degrees[l-n+1]
         (bound < 0 || k-ν > bound) && continue
-        value += twice_ε[n+1] * getA(k, l-n)
+        value += ε[n+1] * Akl[k+1, l-n+1]
     end
-    value = _add_potential_terms(value, getA, pot._active_orders,
-                                 (i, n) -> plan.potential_factors[i], k, l)
+    for n in pot._active_orders
+        n > min(l, k-2) && break
+        value -= pot.vcoeffs[n+1] * Akl[k-n-1, l-n+1]
+    end
     return value / denominator
 end
 
-function _fill_Akl!(Akl, ε, twice_ε, pot::Potential{T}, ν, plan) where T
+function _fill_Akl!(Akl, ε, pot::Potential{T}, ν, plan) where T
     # The recurrence reads entries it never writes (padding rows, the k = ν row
     # for l > 0, entries beyond each order's support) and expects them zero.
     fill!(Akl, zero(T))
@@ -448,9 +434,7 @@ function _fill_Akl!(Akl, ε, twice_ε, pot::Potential{T}, ν, plan) where T
     ω = pot.ω
     Akl[ν+1, 1] = one(ω)
     ε[1] = ω * (ν + one(T)/2)
-    getA = (k, l) -> Akl[k+1, l+1]
-    twice_ω = 2 * ω
-    denominators = [twice_ω * delta for delta in -ν:length(plan.first_order)-1]
+    denominators = [ω * delta for delta in -ν:length(plan.first_order)-1]
     for l in 0:length(plan.degrees)-1
         bound = plan.degrees[l+1]
         bound < 0 && continue
@@ -459,16 +443,13 @@ function _fill_Akl!(Akl, ε, twice_ε, pot::Potential{T}, ν, plan) where T
         if l > 0
             for k = kmax - isodd(kmax + l + ν):-2:ν+1
                 Akl[k+1, l+1] =
-                    _iterative_A_kl(getA, twice_ε, pot, plan, denominators[k+1], ν, k, l)
+                    _iterative_A_kl(Akl, ε, pot, plan, denominators[k+1], ν, k, l)
             end
-            if iseven(l)
-                ε[l+1] = _eps_update(getA, pot, ν, l)
-                twice_ε[l+1] = 2 * ε[l+1]
-            end
+            iseven(l) && (ε[l+1] = _eps_update(Akl, pot, ν, l))
         end
         for k = ν - 1 - iseven(l):-2:0
             Akl[k+1, l+1] =
-                _iterative_A_kl(getA, twice_ε, pot, plan, denominators[k+1], ν, k, l)
+                _iterative_A_kl(Akl, ε, pot, plan, denominators[k+1], ν, k, l)
         end
     end
     nothing
@@ -522,13 +503,15 @@ energy_coeffs(pot, 0, 4)              # Rational{BigInt}[1//2, 0, 3//4, 0, -21//
 """
 energy_coeffs(pot::Potential, ν::Int, maxorder::Int) = last(_solve(pot, ν, maxorder))
 
-# Solve through order `l` into fresh buffers and return `(Akl, ε)`. The buffers
-# start uninitialised because `fill_Akl!` clears them before reading.
+# Solve through order `l` into fresh buffers and return `(Akl, ε)`. Validates
+# like `fill_Akl!`, which the fresh buffers satisfy by construction. They start
+# uninitialised because `_fill_Akl!` clears them before reading.
 function _solve(pot::Potential, ν::Int, l::Int)
     rows, cols = _buffer_size(pot, ν, l)
+    _check_context(pot)
     T = eltype(pot.vcoeffs)
     Akl, ε = Matrix{T}(undef, rows, cols), Vector{T}(undef, cols)
-    fill_Akl!(Akl, ε, pot, ν, l)
+    _fill_Akl!(Akl, ε, pot, ν, _iterative_plan(_relative_degrees(pot, l)))
     return Akl, ε
 end
 
@@ -582,7 +565,7 @@ function find_epoly(pot::Potential{T}, order::Int; threaded::Bool=false) where T
     _check_context(pot)
     degree = order ÷ 2 + 1
     order == 0 && return T[pot.ω * (one(T)/2), pot.ω]
-    (isodd(order) || !_possible_order(pot, order)) && return zeros(T, degree+1)
+    isodd(order) && return zeros(T, degree+1)
     degrees = _relative_degrees(pot, order)
     last(degrees) < 0 && return zeros(T, degree+1)
 
@@ -593,7 +576,7 @@ function find_epoly(pot::Potential{T}, order::Int; threaded::Bool=false) where T
     n = degree ÷ 2 + 1
     dd = Vector{T}(undef, n)
     half = one(T)/2
-    plan = _iterative_plan(pot, degrees)
+    plan = _iterative_plan(degrees)
     workers = threaded ? min(n, Threads.nthreads()) : 1
     if workers == 1
         _sample_epoly!(dd, pot, plan, odd, half, 0:n-1)
@@ -639,9 +622,8 @@ function _sample_epoly!(dd, pot::Potential{T}, plan, odd, half, levels) where T
     cols = length(plan.degrees)
     Akl = Matrix{T}(undef, last(levels) + length(plan.first_order) + 2, cols)
     ε = Vector{T}(undef, cols)
-    twice_ε = _energy_buffer(T, cols)
     for ν in levels
-        _fill_Akl!(Akl, ε, twice_ε, pot, ν, plan)
+        _fill_Akl!(Akl, ε, pot, ν, plan)
         dd[ν+1] = odd ? ε[end] / (ν + half) : ε[end]
     end
     return nothing
