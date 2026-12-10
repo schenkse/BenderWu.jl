@@ -421,7 +421,9 @@ end
     end
     for n in pot._active_orders
         n > min(l, k-2) && break
-        value -= pot.vcoeffs[n+1] * Akl[k-n-1, l-n+1]
+        # Add the negated product, as the doubled form did, so that results
+        # also agree under directed BigFloat rounding.
+        value += (-pot.vcoeffs[n+1]) * Akl[k-n-1, l-n+1]
     end
     return value / denominator
 end
@@ -470,8 +472,8 @@ column is fixed by normalisation (`Akl[ν+1, 1] == one(T)`); other entries in
 that column encode the Hermite-like polynomial of the unperturbed eigenstate
 and are generally non-zero for ν ≥ 2.
 
-This is a convenience wrapper around [`fill_Akl!`](@ref) that allocates its
-own buffers, for callers who want only the eigenstate coefficients and not the
+It allocates its own buffers and runs the same solver as [`fill_Akl!`](@ref),
+for callers who want only the eigenstate coefficients and not the
 energy-correction array. Element type matches `eltype(pot.vcoeffs)`.
 
 # `l` is the BW recursion index
