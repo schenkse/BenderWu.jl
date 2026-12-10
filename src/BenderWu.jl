@@ -25,6 +25,8 @@ positional convention is awkward — e.g. potentials with widely separated terms
 Powers must be ≥ 2; duplicate powers are summed.
 
 Coefficients must be real and finite, and ω = √(2·vcoeffs[1]) must be finite.
+For rational coefficients, 2·vcoeffs[1] must be the square of a rational, so
+that ω is exact; otherwise use `BigFloat`.
 The element type must be concrete: abstract eltypes such as `Real[…]` or
 `Rational[…]` throw an `ArgumentError`. It is normalized on construction:
 

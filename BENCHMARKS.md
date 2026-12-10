@@ -1,20 +1,9 @@
 # BenderWu — Julia vs Mathematica benchmarks
 
-Comparison of this Julia package against the reference Mathematica
-implementation `BenderWu.m` ([arXiv:1608.08256](https://arxiv.org/abs/1608.08256)). Both
-implementations compute the perturbative energy corrections ε_l of
-E = Σ ε_l g^l at fixed quantum number ν for the polynomial potentials
-shown below. N is the highest power of g: Julia computes l = 0…N, and
-Mathematica is called as `BenderWu[V, x, ν, N/2]`, since its order
-argument counts powers of g².
-
-Only **exact-rational arithmetic** is benchmarked.
-Mathematica's `BenderWu` evaluates the recursion through its
-symbolic term-rewriting pipeline regardless of coefficient
-precision, so the gap there mostly measures evaluator overhead
-rather than algorithmic efficiency. In exact-rational mode both
-sides do genuine big-integer arithmetic and the comparison is
-meaningful.
+Exact-rational timings of this package against the reference Mathematica
+implementation `BenderWu.m` ([arXiv:1608.08256](https://arxiv.org/abs/1608.08256)),
+computing ε_l for l = 0…N at fixed level ν. See
+[benchmark/README.md](benchmark/README.md) for methodology and reproduction.
 
 ## Setup
 
@@ -25,18 +14,7 @@ meaningful.
 | CPU        | Apple M1 Pro (10 threads) |
 | OS         | Darwin / aarch64 |
 
-Both sides report the median over up to 50 samples within a 5 s
-budget per case, after a warm-up call. Julia uses
-`BenchmarkTools.@benchmark` with a fresh `Potential` per sample so
-caches are cold; Mathematica uses `AbsoluteTiming` in a loop with
-the same limits.
-
 ## Validation
-
-For every case, Julia's ε vector has N + 1 entries with all odd
-orders zero, Mathematica's has N/2 + 1 entries, and after dropping
-Julia's odd orders the two vectors are identical — bit-for-bit
-equality on rationals. Both sides ran the same set of cases.
 
 **60/60** cases match exactly.
 
@@ -61,10 +39,7 @@ equality on rationals. Both sides ran the same set of cases.
 
 ![octic](benchmark/plots/octic.png)
 
-### Speedup factor
-
-Per-cell ratio of Mathematica median time to Julia median time
-(at ν = 0). Higher is better for Julia.
+### Speedup at ν = 0 (Mathematica / Julia median time)
 
 ![Speedup](benchmark/plots/speedup.png)
 
@@ -132,8 +107,3 @@ Per-cell ratio of Mathematica median time to Julia median time
 | octic | 5 | 30 | 0.913 ms | 44.37 ms | 48.6× |
 | octic | 5 | 40 | 1.55 ms | 76.00 ms | 49.0× |
 | octic | 5 | 50 | 3.31 ms | 126.2 ms | 38.1× |
-
-## Reproducing
-
-See [benchmark/README.md](benchmark/README.md) for the exact
-commands to regenerate this report.

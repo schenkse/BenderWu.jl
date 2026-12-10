@@ -20,27 +20,19 @@ BenchmarkTools.DEFAULT_PARAMETERS.seconds = 5.0
 BenchmarkTools.DEFAULT_PARAMETERS.samples = 50
 
 """
-Build a Rational{BigInt} Potential and time the iterative fill_Akl! call for
-orders l = 0:N, where N is the highest power of g.
-Each sample uses a fresh Potential so caches are cold — this matches what
-Mathematica does (every call recomputes from scratch).
+Time `energy_coeffs(pot, ν, N)` for a Rational{BigInt} Potential, where N is
+the highest power of g. Each sample builds a fresh Potential, so every call
+recomputes from scratch like Mathematica's `BenderWu[…]`.
 """
 function bench_case(c)
     coeffs = Rational{BigInt}.(c.vcoeffs)
     ν = c.nu
     N = c.N
 
-    # Reference computation: get the ε vector once for the validation pass.
-    pot_ref = Potential(coeffs)
-    Akl_ref, ε_ref = initialize_Akl_eps(pot_ref, ν, N)
-    fill_Akl!(Akl_ref, ε_ref, pot_ref, ν, N)
+    # Reference result for the validation pass.
+    ε_ref = energy_coeffs(Potential(coeffs), ν, N)
 
-    # Timed call: rebuild Potential and arrays every sample.
-    b = @benchmark begin
-        pot = Potential($coeffs)
-        Akl, ε = initialize_Akl_eps(pot, $ν, $N)
-        fill_Akl!(Akl, ε, pot, $ν, $N)
-    end
+    b = @benchmark energy_coeffs(Potential($coeffs), $ν, $N)
 
     return (
         potential = c.potential,

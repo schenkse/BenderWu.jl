@@ -16,8 +16,8 @@ Compares this Julia BenderWu implementation against the reference Mathematica pa
 
 Both implementations compute the perturbative energy corrections ε_l of
 E = Σ ε_l g^l at fixed quantum number ν, given a polynomial potential V(x).
-N is the highest power of g and must be even. The Julia path uses
-`initialize_Akl_eps` + `fill_Akl!` for l = 0…N. The Mathematica path uses
+N is the highest power of g and must be even. The Julia path calls
+`energy_coeffs(pot, ν, N)` for l = 0…N. The Mathematica path uses
 `BenderWu[V, x, ν, N/2, Output -> "Energy", OutputStyle -> "Array"]`,
 because its order argument counts powers of g².
 
@@ -68,11 +68,12 @@ julia --project=benchmark benchmark/aggregate.jl
 
 ## Methodology notes
 
-- Each Julia sample rebuilds the `Potential` (and thus its cache) so caches
-  are cold. This matches Mathematica, where every `BenderWu[…]` call
-  recomputes from scratch.
+- Each Julia sample builds a fresh `Potential`, so every call recomputes from
+  scratch, as every `BenderWu[…]` call does in Mathematica.
 - Both runners take up to 50 samples within a 5 s budget per case (at
   least one), after a warm-up call, and report the median and minimum.
+  Julia uses `BenchmarkTools.@benchmark`; Mathematica uses `AbsoluteTiming`
+  in a loop with the same limits. The report compares medians.
 - `aggregate.jl` requires both sides to contain exactly the same cases.
   For each case, Julia's ε vector must have N + 1 entries with all odd
   orders zero, and Mathematica's must have N/2 + 1 entries. After

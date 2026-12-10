@@ -1,6 +1,5 @@
 using Test
 using BenderWu
-using Base.Threads
 using Aqua
 
 # Energy corrections ε[l+1], l = 0:N, from Rayleigh–Schrödinger perturbation
@@ -127,7 +126,7 @@ end
     end
 
     @testset "Energies agree with independent Rayleigh–Schrödinger reference" begin
-        # Issue #25: guards the recurrence kernels shared by both BW paths.
+        # Issue #25: guards the recurrence kernels against an independent method.
         # Covers excited levels, odd terms, sextic + octic, and ω = 2. Both
         # sides are Float64; measured relative errors are below 1e-15.
         N = 8
@@ -142,14 +141,16 @@ end
         end
     end
 
-    @testset "fill_Akl! resets skipped cells and matches the scalar queries" begin
-        # One potential per order step d: harmonic (0), cubic+quartic (1),
-        # quartic (2), quintic (3), sextic (4), sextic+octic (2 from {4, 6}).
+    @testset "Solver entry points agree" begin
+        # One potential per gcd d of the active indices: harmonic (0),
+        # cubic+quartic (1), quartic (2), quintic (3), sextic (4),
+        # sextic+octic (2 from {4, 6}).
         # For quartic+nonic the degree bound drops from 12 to 9 between
         # orders 6 and 7 (before adding ν), and orders 1, 3 and 5 vanish.
         # Buffers are pre-filled with junk, so skipped cells must be reset to
-        # zero. Also covers odd orders, vanishing BW orders and eigenstate_coeffs.
-        # The scalar queries take a separate, lower-order solve per entry.
+        # zero. A_kl and ε_l solve separately up to their own order, so they
+        # check that truncation leaves lower orders unchanged; A_kl also checks
+        # its structural-zero shortcuts against the solver.
         pots = [
             [1//2],
             [1//2, 1//1, 1//1],
@@ -169,6 +170,17 @@ end
                       for k in 0:size(Akl, 1)-1, l in 0:maxorder)
             @test all(ε[l+1] == ε_l(pot_vc, ν, l) for l in 0:maxorder)
             @test eigenstate_coeffs(pot_vc, ν, maxorder) == Akl
+        end
+        # Layout and element type for every supported numeric type.
+        for p in (pot, Potential([1//2, 0//1, 1//1]), Potential(BigFloat.([1//2, 0, 1])))
+            Akl = eigenstate_coeffs(p, 2, 4)
+            @test size(Akl) == (13, 5)
+            @test eltype(Akl) == eltype(p.vcoeffs)
+            @test Akl[1, 1] == -1//2   # Hermite-like zeroth-order column for ν = 2
+            @test all(Akl[k+1, l+1] == A_kl(p, 2, k, l) for k in 0:12, l in 0:4)
+            ε = energy_coeffs(p, 2, 4)
+            @test eltype(ε) == eltype(p.vcoeffs)
+            @test ε == [ε_l(p, 2, l) for l in 0:4]
         end
     end
 
@@ -192,26 +204,11 @@ end
         @test ε_l(sparse35, 3, 10) == -35759331//128
     end
 
-    @testset "eigenstate_coeffs and energy_coeffs layout and element type" begin
-        # Akl[k+1, l+1] = A_kl(pot, ν, k, l), sized like initialize_Akl_eps;
-        # ε[l+1] = ε_l(pot, ν, l).
-        for p in (pot, Potential([1//2, 0//1, 1//1]), Potential(BigFloat.([1//2, 0, 1])))
-            Akl = eigenstate_coeffs(p, 2, 4)
-            @test size(Akl) == (13, 5)
-            @test eltype(Akl) == eltype(p.vcoeffs)
-            @test Akl[1, 1] == -1//2   # Hermite-like zeroth-order column for ν = 2
-            @test all(Akl[k+1, l+1] == A_kl(p, 2, k, l) for k in 0:12, l in 0:4)
-            ε = energy_coeffs(p, 2, 4)
-            @test eltype(ε) == eltype(p.vcoeffs)
-            @test ε == [ε_l(p, 2, l) for l in 0:4]
-        end
-    end
-
     @testset "Potential prints its coefficients only" begin
         @test repr(Potential([0.5, 0.0, 1.0])) == "Potential([0.5, 0.0, 1.0])"
     end
 
-    @testset "Recursive boundary values" begin
+    @testset "Boundary values" begin
         # Documented boundary conditions on A_{k,l}^(ν); negative k and l are
         # valid boundary arguments of the recurrence.
         for ν in 0:3

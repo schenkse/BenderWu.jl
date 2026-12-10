@@ -15,13 +15,13 @@
 # is called with n = N/2. Every N must therefore be even.
 
 # A potential is described by its Julia coefficient vector (vcoeffs[n] is the
-# coefficient of x^(n+1)), a Mathematica string representation of V(x), and a
-# display form for the report. The order here is the order in BENCHMARKS.md.
+# coefficient of x^(n+1)) and a display form for the report. The order here is
+# the order in BENCHMARKS.md.
 const POTENTIALS = [
-    (name = "quartic",      vcoeffs = [1//2, 0//1, 1//1],                         mma = "x^2/2 + x^4",       display = "x²/2 + x⁴"),
-    (name = "mixed_parity", vcoeffs = [1//2, 1//1, 1//1],                         mma = "x^2/2 + x^3 + x^4", display = "x²/2 + x³ + x⁴"),
-    (name = "sextic",       vcoeffs = [1//2, 0//1, 0//1, 0//1, 1//1],             mma = "x^2/2 + x^6",       display = "x²/2 + x⁶"),
-    (name = "octic",        vcoeffs = [1//2, 0//1, 0//1, 0//1, 0//1, 0//1, 1//1], mma = "x^2/2 + x^8",       display = "x²/2 + x⁸"),
+    (name = "quartic",      vcoeffs = [1//2, 0//1, 1//1],                         display = "x²/2 + x⁴"),
+    (name = "mixed_parity", vcoeffs = [1//2, 1//1, 1//1],                         display = "x²/2 + x³ + x⁴"),
+    (name = "sextic",       vcoeffs = [1//2, 0//1, 0//1, 0//1, 1//1],             display = "x²/2 + x⁶"),
+    (name = "octic",        vcoeffs = [1//2, 0//1, 0//1, 0//1, 0//1, 0//1, 1//1], display = "x²/2 + x⁸"),
 ]
 
 const NUS = [0, 1, 5]
@@ -46,8 +46,7 @@ function cases(; quick::Bool = false)
     orders = quick ? QUICK_ORDERS : ORDERS
     out = Vector{NamedTuple}()
     for p in POTENTIALS, ν in nus, N in orders
-        push!(out, (potential = p.name, vcoeffs = p.vcoeffs, mma = p.mma,
-                    nu = ν, N = N))
+        push!(out, (potential = p.name, vcoeffs = p.vcoeffs, nu = ν, N = N))
     end
     return out
 end
