@@ -489,9 +489,9 @@ column is fixed by normalisation (`Akl[ν+1, 1] == one(T)`); other entries in
 that column encode the Hermite-like polynomial of the unperturbed eigenstate
 and are generally non-zero for ν ≥ 2.
 
-This is a convenience wrapper around [`initialize_Akl_eps`](@ref) followed by
-[`fill_Akl!`](@ref) for callers who want only the eigenstate coefficients and
-not the energy-correction array. Element type matches `eltype(pot.vcoeffs)`.
+This is a convenience wrapper around [`fill_Akl!`](@ref) that allocates its
+own buffers, for callers who want only the eigenstate coefficients and not the
+energy-correction array. Element type matches `eltype(pot.vcoeffs)`.
 
 # `l` is the BW recursion index
 See the [`ε_l`](@ref) docstring for the relation between `l` and the physical
@@ -504,11 +504,7 @@ Akl = eigenstate_coeffs(pot, 0, 4)    # ground state, up to BW order 4
 Akl[1, 1] == 1.0                       # unperturbed ground state coefficient
 ```
 """
-function eigenstate_coeffs(pot::Potential, ν::Int, l::Int)
-    Akl, ε = initialize_Akl_eps(pot, ν, l)
-    fill_Akl!(Akl, ε, pot, ν, l)
-    return Akl
-end
+eigenstate_coeffs(pot::Potential, ν::Int, l::Int) = first(_solve(pot, ν, l))
 
 """
     energy_coeffs(pot, ν, maxorder)
@@ -524,10 +520,16 @@ pot = Potential([1//2, 0//1, 1//1])   # V = x²/2 + x⁴
 energy_coeffs(pot, 0, 4)              # Rational{BigInt}[1//2, 0, 3//4, 0, -21//8]
 ```
 """
-function energy_coeffs(pot::Potential, ν::Int, maxorder::Int)
-    Akl, ε = initialize_Akl_eps(pot, ν, maxorder)
-    fill_Akl!(Akl, ε, pot, ν, maxorder)
-    return ε
+energy_coeffs(pot::Potential, ν::Int, maxorder::Int) = last(_solve(pot, ν, maxorder))
+
+# Solve through order `l` into fresh buffers and return `(Akl, ε)`. The buffers
+# start uninitialised because `fill_Akl!` clears them before reading.
+function _solve(pot::Potential, ν::Int, l::Int)
+    rows, cols = _buffer_size(pot, ν, l)
+    T = eltype(pot.vcoeffs)
+    Akl, ε = Matrix{T}(undef, rows, cols), Vector{T}(undef, cols)
+    fill_Akl!(Akl, ε, pot, ν, l)
+    return Akl, ε
 end
 
 """
