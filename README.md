@@ -212,7 +212,8 @@ end
 ```
 
 Calling the potential under a different precision throws an `ArgumentError`.
-On Julia 1.10, a `setprecision` block in one task changes the precision for all tasks, so concurrent queries on a shared `BigFloat` potential throw while it runs.
+On Julia 1.10, a `setprecision` block in one task changes the precision for all tasks, so avoid it while other tasks query `BigFloat` potentials.
+A query that starts inside the block throws, and one already running can silently continue at the new precision.
 Recent Julia versions such as 1.13 keep the block local to its task.
 For more digits, build a new potential.
 Start from exact values as well.

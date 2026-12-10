@@ -52,9 +52,10 @@ Fields prefixed with an underscore are internal implementation details.
 
 A `Potential` holds no mutable state, so it may be shared across threads.
 On Julia 1.10, `setprecision` and `setrounding` blocks change the `BigFloat`
-context of every task, so concurrent queries on a `BigFloat` potential in other
-tasks throw while such a block runs. Recent versions such as 1.13 keep these
-blocks local to their task.
+context of every task. Avoid them while other tasks query `BigFloat`
+potentials: a query that starts inside such a block throws, and one already
+running can silently continue at the new precision. Recent versions such as
+1.13 keep these blocks local to their task.
 
 # Example
 ```julia
@@ -132,7 +133,7 @@ function Potential(pairs::AbstractVector{<:Pair{<:Integer,T}}) where T
     return Potential(vc)
 end
 
-# Print only the coefficients, as a constructor call; the other fields derive from them.
+# Print a concise summary with only the coefficients; the other fields derive from them.
 Base.show(io::IO, pot::Potential) = print(io, "Potential(", pot.vcoeffs, ")")
 
 """
