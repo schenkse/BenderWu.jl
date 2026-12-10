@@ -196,21 +196,10 @@ function write_report(rows, jl_machine, mma_machine; outpath)
 
     io = IOBuffer()
     println(io, "# BenderWu — Julia vs Mathematica benchmarks\n")
-    println(io, "Comparison of this Julia package against the reference Mathematica")
-    println(io, "implementation `BenderWu.m` ([arXiv:1608.08256](https://arxiv.org/abs/1608.08256)). Both")
-    println(io, "implementations compute the perturbative energy corrections ε_l of")
-    println(io, "E = Σ ε_l g^l at fixed quantum number ν for the polynomial potentials")
-    println(io, "shown below. N is the highest power of g: Julia computes l = 0…N, and")
-    println(io, "Mathematica is called as `BenderWu[V, x, ν, N/2]`, since its order")
-    println(io, "argument counts powers of g².\n")
-
-    println(io, "Only **exact-rational arithmetic** is benchmarked.")
-    println(io, "Mathematica's `BenderWu` evaluates the recursion through its")
-    println(io, "symbolic term-rewriting pipeline regardless of coefficient")
-    println(io, "precision, so the gap there mostly measures evaluator overhead")
-    println(io, "rather than algorithmic efficiency. In exact-rational mode both")
-    println(io, "sides do genuine big-integer arithmetic and the comparison is")
-    println(io, "meaningful.\n")
+    println(io, "Exact-rational timings of this package against the reference Mathematica")
+    println(io, "implementation `BenderWu.m` ([arXiv:1608.08256](https://arxiv.org/abs/1608.08256)),")
+    println(io, "computing ε_l for l = 0…N at fixed level ν. See")
+    println(io, "[benchmark/README.md](benchmark/README.md) for methodology and reproduction.\n")
 
     println(io, "## Setup\n")
     println(io, "| | |")
@@ -221,17 +210,7 @@ function write_report(rows, jl_machine, mma_machine; outpath)
     println(io, "| OS         | $(jl_machine["os"]) / $(jl_machine["arch"]) |")
     println(io)
 
-    println(io, "Both sides report the median over up to 50 samples within a 5 s")
-    println(io, "budget per case, after a warm-up call. Julia uses")
-    println(io, "`BenchmarkTools.@benchmark` with a fresh `Potential` per sample so")
-    println(io, "caches are cold; Mathematica uses `AbsoluteTiming` in a loop with")
-    println(io, "the same limits.\n")
-
     println(io, "## Validation\n")
-    println(io, "For every case, Julia's ε vector has N + 1 entries with all odd")
-    println(io, "orders zero, Mathematica's has N/2 + 1 entries, and after dropping")
-    println(io, "Julia's odd orders the two vectors are identical — bit-for-bit")
-    println(io, "equality on rationals. Both sides ran the same set of cases.\n")
     println(io, "**$(length(rows))/$(length(rows))** cases match exactly.\n")
 
     println(io, "## Potentials\n")
@@ -252,9 +231,7 @@ function write_report(rows, jl_machine, mma_machine; outpath)
 
     speedup_path = "benchmark/plots/speedup.png"
     if isfile(joinpath(ROOT, speedup_path))
-        println(io, "### Speedup factor\n")
-        println(io, "Per-cell ratio of Mathematica median time to Julia median time")
-        println(io, "(at ν = 0). Higher is better for Julia.\n")
+        println(io, "### Speedup at ν = 0 (Mathematica / Julia median time)\n")
         println(io, "![Speedup]($speedup_path)\n")
     end
 
@@ -268,11 +245,6 @@ function write_report(rows, jl_machine, mma_machine; outpath)
                 fmt_ms(r.mma_ms), " ms | ",
                 fmt_ratio(r.ratio), " |")
     end
-    println(io)
-
-    println(io, "## Reproducing\n")
-    println(io, "See [benchmark/README.md](benchmark/README.md) for the exact")
-    println(io, "commands to regenerate this report.")
 
     open(outpath, "w") do f
         write(f, take!(io))
