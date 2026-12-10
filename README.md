@@ -11,7 +11,7 @@ You can also work in `Float64`, or in `BigFloat` at any precision.
 using BenderWu
 
 pot = Potential([2 => 1//2, 4 => 1//1])   # V(x) = x²/2 + x⁴
-[ε_l(pot, 0, l) for l in 0:2:8]
+energy_coeffs(pot, 0, 8)[1:2:end]   # even orders 0, 2, …, 8
 # 5-element Vector{Rational{BigInt}}:
 #       1//2
 #       3//4
@@ -56,6 +56,7 @@ E_\nu(g) = \sum_{l \ge 0} \varepsilon_l^{(\nu)} g^l, \tag{3}
 $$
 
 and `ε_l(pot, ν, l)` returns $\varepsilon_l^{(\nu)}$.
+`energy_coeffs(pot, ν, N)` returns all of them up to order $N$, with $\varepsilon_l^{(\nu)}$ in entry `l+1`.
 Order $l = 0$ is the harmonic oscillator, $\varepsilon_0^{(\nu)} = \omega(\nu + \tfrac12)$.
 Odd orders vanish because $H(g)$ is invariant under $g \to -g$, $x \to -x$.
 
@@ -80,7 +81,7 @@ The symmetric double well $V = \tfrac12 x^2 (1 - x)^2$, for example, gives $H(g)
 
 ```julia
 dw = Potential([2 => 1//2, 3 => -1//1, 4 => 1//2])
-[ε_l(dw, 0, l) for l in 0:2:8]   # 1//2, -1//1, -9//2, -89//2, -5013//8
+energy_coeffs(dw, 0, 8)[1:2:end]   # 1//2, -1//1, -9//2, -89//2, -5013//8
 ```
 
 This series only knows about one well.
@@ -106,16 +107,14 @@ The coefficient type decides the arithmetic.
 Integer coefficients become `Float64`.
 `Rational{Int}` becomes `Rational{BigInt}`, so high orders cannot overflow.
 
-`A_kl` and `ε_l` cache their results on the `Potential`.
-Create one per potential and reuse it, also across threads.
-If memory runs short during a long sweep, `clear_cache!(pot)` empties the cache.
+A `Potential` holds no mutable state, so you can share one across threads.
 
 ## Usage
 
 ### Energy at a single order
 
 `ε_l(pot, ν, l)` computes one coefficient.
-It caches every intermediate value, so later queries on the same potential are cheap.
+Each call solves the recursion up to order `l`, so for several orders of one level use `energy_coeffs` below.
 
 ```julia
 pot = Potential([2 => 0.5, 4 => 1.0])
@@ -126,18 +125,21 @@ pot = Potential([2 => 0.5, 4 => 1.0])
 
 ### Many orders at once
 
-To get every order up to $N$ for one level, fill preallocated arrays with `fill_Akl!`:
+`energy_coeffs(pot, ν, N)` computes every order up to $N$ for one level in a single solve:
 
 ```julia
 pot = Potential([2 => 1//2, 4 => 1//1])
-ν, N = 0, 100
-Akl, ε = initialize_Akl_eps(pot, ν, N)
-fill_Akl!(Akl, ε, pot, ν, N)
-ε[9] == ε_l(pot, ν, 8)   # true, ε[l+1] holds order l
+ε = energy_coeffs(pot, 0, 100)
+ε[9] == ε_l(pot, 0, 8)   # true, ε[l+1] holds order l
 ```
 
-The iterative solver skips orders and coefficients that must vanish and avoids recursive cache lookups.
-For the quartic ground state through BW order 100 in `Float64`, one iterative sweep took about 67 μs versus 3.5 ms for querying each order with `ε_l` on a fresh potential. These are warmed medians on an Apple M1 Pro with Julia 1.13.4.
+To reuse memory across many levels or orders, fill preallocated arrays with `fill_Akl!`, which also gives the wave-function coefficients:
+
+```julia
+Akl, ε = initialize_Akl_eps(pot, 0, 100)
+fill_Akl!(Akl, ε, pot, 0, 100)
+```
+
 You can reuse `Akl` and `ε` for other levels, orders or potentials, as long as they are at least as large as `initialize_Akl_eps` would make them, have the potential's element type and do not overlap.
 
 ### Example: large-order growth
@@ -210,6 +212,8 @@ end
 ```
 
 Calling the potential under a different precision throws an `ArgumentError`.
+On Julia 1.10, a `setprecision` block in one task changes the precision for all tasks, so concurrent queries on a shared `BigFloat` potential throw while it runs.
+Recent Julia versions such as 1.13 keep the block local to its task.
 For more digits, build a new potential.
 Start from exact values as well.
 `BigFloat(0.1)` carries the rounding error of the `Float64` literal `0.1`, and no precision setting removes it, so write `BigFloat(1//10)`.
@@ -219,8 +223,8 @@ Start from exact values as well.
 | Function | Returns |
 |---|---|
 | `Potential(coeffs)` | a potential from `power => coefficient` pairs or a dense vector starting at $x^2$ |
-| `clear_cache!(pot)` | `pot` with its cache emptied |
 | `ε_l(pot, ν, l)` | the energy coefficient $\varepsilon_l^{(\nu)}$ |
+| `energy_coeffs(pot, ν, N)` | the energy coefficients $\varepsilon_l^{(\nu)}$ for $l \le N$ in entry `l+1` |
 | `initialize_Akl_eps(pot, ν, N)` | zeroed arrays `(Akl, ε)` sized for orders up to `N` |
 | `fill_Akl!(Akl, ε, pot, ν, N)` | `nothing`, and fills $\varepsilon_l^{(\nu)}$ into `ε[l+1]` and $A_{k,l}^{(\nu)}$ into `Akl[k+1, l+1]` |
 | `find_epoly(pot, l; threaded=false)` | the coefficients of $\varepsilon_l^{(\nu)}$ as a polynomial in $\nu$ |

@@ -35,12 +35,12 @@ All code lives in `src/BenderWu.jl`. The algorithm computes perturbative correct
 
 ### Key Abstractions
 
-- **`Potential{T}`** — wraps `vcoeffs` (potential polynomial coefficients) and owns its own memoization caches. Create one per potential and reuse it. Cache lifetime is GC-managed; call `clear_cache!(pot)` to drop entries early during long sweeps. Cache access is guarded by a `ReentrantLock`, so a `Potential` can be shared across threads.
+- **`Potential{T}`** — wraps `vcoeffs` (potential polynomial coefficients) plus data derived from them on construction. It holds no mutable state and can be shared across threads. `A_kl`, `ε_l`, `energy_coeffs` and `eigenstate_coeffs` are allocating wrappers over the iterative solver `fill_Akl!`; `clear_cache!` is a deprecated no-op.
   - `vcoeffs[n]` is the coefficient of $x^{n+1}$, e.g. `Potential([0.5, 0.0, 1.0])` for $V = \frac{1}{2}x^2 + x^4$
   - The first coefficient sets $\omega = \sqrt{2 \cdot \text{vcoeffs}[1]}$
 - **`ν`** — quantum number (energy level index, 0-based)
 - **`l`** — perturbation order (only even orders contribute; odd orders return zero)
-- Public queries reject negative `ν` and orders with an `ArgumentError` (`_check_level`, `_check_order`). `A_kl` accepts negative `k` and `l` and returns zero: the recurrence relies on these boundary values.
+- Public queries reject negative `ν` and orders with an `ArgumentError` (`_check_level`, `_check_order`). `A_kl` accepts negative `k` and `l` and returns zero, the boundary values of the recurrence.
 
 ### Precision and numeric types
 
@@ -52,7 +52,7 @@ The output type is always inferred from `eltype(pot.vcoeffs)`. Three modes are s
 
 The coefficient element type must be concrete; abstract eltypes such as `Real[...]` are rejected, since normalization and context binding dispatch on it. Integer coefficients are promoted with `float(T)` (`Int` → `Float64`, `BigInt` → `BigFloat`); the normalization rule lives in `_coeff_type`. Coefficients and ω must be finite. The constructor always copies `vcoeffs`, so the potential owns its coefficients; treat `pot.vcoeffs` as read-only.
 
-For rational potentials, `_compute_ω` is dispatched to an exact method that uses `isqrt` and validates that $2 \cdot \text{vcoeffs}[1]$ is a perfect square. Float64 and BigFloat `Potential` objects have fully independent caches; no manual flushing is needed. A `BigFloat` `Potential` is bound to the `(precision, rounding)` active at construction; `A_kl`, `ε_l`, `fill_Akl!` and `find_epoly` throw an `ArgumentError` under any other context (`_check_context`).
+For rational potentials, `_compute_ω` is dispatched to an exact method that uses `isqrt` and validates that $2 \cdot \text{vcoeffs}[1]$ is a perfect square. A `BigFloat` `Potential` is bound to the `(precision, rounding)` active at construction; `A_kl`, `ε_l`, `fill_Akl!` and `find_epoly` throw an `ArgumentError` under any other context (`_check_context`).
 
 ## Conventions
 

@@ -142,13 +142,14 @@ end
         end
     end
 
-    @testset "fill_Akl! agrees exactly with recursive A_kl/ε_l" begin
+    @testset "fill_Akl! resets skipped cells and matches the scalar queries" begin
         # One potential per order step d: harmonic (0), cubic+quartic (1),
         # quartic (2), quintic (3), sextic (4), sextic+octic (2 from {4, 6}).
         # For quartic+nonic the degree bound drops from 12 to 9 between
         # orders 6 and 7 (before adding ν), and orders 1, 3 and 5 vanish.
         # Buffers are pre-filled with junk, so skipped cells must be reset to
         # zero. Also covers odd orders, vanishing BW orders and eigenstate_coeffs.
+        # The scalar queries take a separate, lower-order solve per entry.
         pots = [
             [1//2],
             [1//2, 1//1, 1//1],
@@ -171,23 +172,43 @@ end
         end
     end
 
-    @testset "Recursive A_kl skips vanishing energy terms" begin
-        # ε_l overflows Float64 well below order 240. The degree bound zeroes
-        # every energy term of this top monomial, whose value is 1/120!.
-        a = A_kl(Potential([0.5, 0.0, 4.0]), 0, 480, 240)
-        @test a == eigenstate_coeffs(Potential([0.5, 0.0, 4.0]), 0, 240)[481, 241]
-        @test a ≈ 1 / factorial(big(120))
+    @testset "A_kl stays finite where ε_l overflows" begin
+        # Issue #65: ε_l overflows Float64 well below order 240. This top
+        # monomial at order 240 has the value 1/120!.
+        @test A_kl(Potential([0.5, 0.0, 4.0]), 0, 480, 240) ≈ 1 / factorial(big(120))
     end
 
-    @testset "eigenstate_coeffs layout and element type" begin
-        # Akl[k+1, l+1] = A_kl(pot, ν, k, l), sized like initialize_Akl_eps.
+    @testset "Exact coefficients from the former recursive solver" begin
+        # Independent oracle: values computed by the recursive path at 117401b.
+        # Covers excited levels below and above ν, and sparse active orders.
+        sparse35 = Potential([1//2, 0//1, 0//1, 1//1, 0//1, 1//1])            # {3, 5}
+        sparse27 = Potential([1//2, 0//1, 1//1, 0//1, 0//1, 0//1, 0//1, 1//1]) # {2, 7}
+        mixed = Potential([1//2, 1//1, 1//1])                                   # {1, 2}
+        @test A_kl(sparse35, 3, 1, 6) == -323907//128
+        @test A_kl(sparse27, 2, 11, 7) == -1//9
+        @test A_kl(mixed, 2, 0, 6) == 17022791//8192
+        @test A_kl(mixed, 2, 9, 5) == -754499//725760
+        @test ε_l(mixed, 1, 6) == 143755//128
+        @test ε_l(sparse35, 3, 10) == -35759331//128
+    end
+
+    @testset "eigenstate_coeffs and energy_coeffs layout and element type" begin
+        # Akl[k+1, l+1] = A_kl(pot, ν, k, l), sized like initialize_Akl_eps;
+        # ε[l+1] = ε_l(pot, ν, l).
         for p in (pot, Potential([1//2, 0//1, 1//1]), Potential(BigFloat.([1//2, 0, 1])))
             Akl = eigenstate_coeffs(p, 2, 4)
             @test size(Akl) == (13, 5)
             @test eltype(Akl) == eltype(p.vcoeffs)
             @test Akl[1, 1] == -1//2   # Hermite-like zeroth-order column for ν = 2
             @test all(Akl[k+1, l+1] == A_kl(p, 2, k, l) for k in 0:12, l in 0:4)
+            ε = energy_coeffs(p, 2, 4)
+            @test eltype(ε) == eltype(p.vcoeffs)
+            @test ε == [ε_l(p, 2, l) for l in 0:4]
         end
+    end
+
+    @testset "Potential prints its coefficients only" begin
+        @test repr(Potential([0.5, 0.0, 1.0])) == "Potential([0.5, 0.0, 1.0])"
     end
 
     @testset "Recursive boundary values" begin
@@ -280,17 +301,12 @@ end
         @test_throws ArgumentError epoly_taylor_derivatives(Float64[])
     end
 
-    @testset "clear_cache! empties the caches" begin
-        pot_x = Potential([0.5, 0.0, 1.0])
-        ε_l(pot_x, 0, 4)
-        @test !isempty(pot_x._εl_cache) && !isempty(pot_x._Akl_cache)
-        @test clear_cache!(pot_x) === pot_x
-        @test isempty(pot_x._εl_cache) && isempty(pot_x._Akl_cache)
-        @test ε_l(pot_x, 0, 4) ≈ ε_l(pot, 0, 4)
+    @testset "clear_cache! is a deprecated no-op" begin
+        @test (@test_deprecated clear_cache!(pot)) === pot
     end
 
     @testset "BigFloat potential is bound to its construction context" begin
-        # Issues #7 and #21: cached values and ω must not leak across precisions.
+        # Issues #7 and #21: ω must not leak across precisions.
         pot_64 = setprecision(64) do
             p = Potential(BigFloat.([0.5, 0.0, 1.0]))
             ε_l(p, 0, 4)
@@ -312,9 +328,8 @@ end
         setprecision(256) do
             @test_throws ArgumentError ε_l(pot_bigint, 0, 2)
         end
-        # Clearing the cache does not rebind ω (non-unit ω).
+        # ω keeps the construction precision (non-unit ω).
         pot_ω = setprecision(() -> Potential(BigFloat.([1.0, 0.0, 1.0])), 64)
-        clear_cache!(pot_ω)
         setprecision(64) do
             @test precision(ε_l(pot_ω, 0, 4)) == 64
             @test precision(pot_ω.ω) == 64
@@ -324,20 +339,6 @@ end
             @test_throws ArgumentError ε_l(pot_bf, 0, 2)
             @test_throws ArgumentError find_epoly(pot_bf, 3)
         end
-    end
-
-    @testset "Thread-safe cache (shared Potential, many threads)" begin
-        # Race-detection smoke test (CI runs with 2 threads): without the
-        # ReentrantLock, concurrent get! corrupts the Dict.
-        pot_t = Potential([0.5, 0.0, 1.0])
-        expected = [ε_l(Potential([0.5, 0.0, 1.0]), ν, 2*l) for ν in 0:3, l in 0:5]
-        results = Array{Float64}(undef, 4, 6, 32)
-        @threads for trial in 1:32
-            for ν in 0:3, l in 0:5
-                results[ν+1, l+1, trial] = ε_l(pot_t, ν, 2*l)
-            end
-        end
-        @test all(results[:, :, trial] == expected for trial in 1:32)
     end
 
     @testset "fill_Akl! buffers" begin
