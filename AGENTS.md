@@ -2,57 +2,24 @@
 
 ## Project Overview
 
-Julia implementation of the **Bender-Wu method** for computing perturbative energy levels of quantum systems with polynomial potentials (reference: arXiv:1608.08256). The project is a single-file implementation (`BenderWu.jl`).
+Julia implementation of the **Bender-Wu method** for perturbative energy levels and wave functions of one-dimensional quantum systems with polynomial potentials (reference: arXiv:1608.08256). The package has no dependencies.
 
-## Environment Setup
+- `src/BenderWu.jl` — all package code.
+- `test/runtests.jl` — the test suite, including Aqua checks.
+- `benchmark/` — manual comparison against the Mathematica package; see `benchmark/README.md`.
+- `README.md` — user-facing conventions and examples. `CONTRIBUTING.md` — workflow, CI and releases.
 
-```julia
-using Pkg
-Pkg.activate(".")
-Pkg.instantiate()
-using BenderWu
-```
+## Key Abstractions
 
-Dependencies: none.
+- **`Potential{T}`** — immutable polynomial potential; `vcoeffs[n]` is the coefficient of $x^{n+1}$, e.g. `Potential([0.5, 0.0, 1.0])` for $V = \frac{1}{2}x^2 + x^4$. The element type (`Float64`, `BigFloat` or exact `Rational{BigInt}`) sets the output type. Its docstring is the reference for validation, type normalization and `BigFloat` context binding.
+- **`ν`** — quantum number (0-based level). **`l`** — Bender-Wu order, the power of $g$; odd orders vanish.
+- `fill_Akl!` is the iterative solver. `A_kl`, `ε_l`, `eigenstate_coeffs` and `energy_coeffs` allocate and call it; `find_epoly` returns the coefficients of ε_l as a polynomial in ν.
 
 ## Running and Testing
 
-Run the test suite:
-
-```julia
-using Pkg; Pkg.test()
-```
-
-Or directly:
-
 ```bash
-julia --project=. -e 'using Pkg; Pkg.test()'
+julia --project=. --threads=2 -e 'using Pkg; Pkg.test()'
 ```
-
-## Architecture
-
-All code lives in `src/BenderWu.jl`. The algorithm computes perturbative corrections to energy eigenvalues $E_\nu$ of a Hamiltonian with potential given by `vcoeffs` (a vector where `vcoeffs[n]` is the coefficient of $x^{n+1}$ in the potential).
-
-### Key Abstractions
-
-- **`Potential{T}`** — wraps `vcoeffs` (potential polynomial coefficients) plus data derived from them on construction. It holds no mutable state and can be shared across threads. `A_kl`, `ε_l`, `energy_coeffs` and `eigenstate_coeffs` are allocating wrappers over the iterative solver `fill_Akl!`; `clear_cache!` is a deprecated no-op.
-  - `vcoeffs[n]` is the coefficient of $x^{n+1}$, e.g. `Potential([0.5, 0.0, 1.0])` for $V = \frac{1}{2}x^2 + x^4$
-  - The first coefficient sets $\omega = \sqrt{2 \cdot \text{vcoeffs}[1]}$
-- **`ν`** — quantum number (energy level index, 0-based)
-- **`l`** — perturbation order (only even orders contribute; odd orders return zero)
-- Public queries reject negative `ν` and orders with an `ArgumentError` (`_check_level`, `_check_order`). `A_kl` accepts negative `k` and `l` and returns zero, the boundary values of the recurrence.
-
-### Precision and numeric types
-
-The output type is always inferred from `eltype(pot.vcoeffs)`. Three modes are supported:
-
-- **Float64** (default): `Potential([0.5, 0.0, 1.0])`
-- **BigFloat** (arbitrary precision): `Potential(BigFloat.([0.5, 0.0, 1.0]))`
-- **Rational** (exact arithmetic): `Potential([1//2, 0//1, 1//1])` — integer-typed rationals (`Rational{Int64}` etc.) are automatically promoted to `Rational{BigInt}` to prevent overflow at higher perturbation orders.
-
-The coefficient element type must be concrete; abstract eltypes such as `Real[...]` are rejected, since normalization and context binding dispatch on it. Integer coefficients are promoted with `float(T)` (`Int` → `Float64`, `BigInt` → `BigFloat`); the normalization rule lives in `_coeff_type`. Coefficients and ω must be finite. The constructor always copies `vcoeffs`, so the potential owns its coefficients; treat `pot.vcoeffs` as read-only.
-
-For rational potentials, `_compute_ω` is dispatched to an exact method that uses `isqrt` and validates that $2 \cdot \text{vcoeffs}[1]$ is a perfect square. A `BigFloat` `Potential` is bound to the `(precision, rounding)` active at construction; `A_kl`, `ε_l`, `fill_Akl!` and `find_epoly` throw an `ArgumentError` under any other context (`_check_context`).
 
 ## Conventions
 
@@ -68,14 +35,9 @@ For rational potentials, `_compute_ω` is dispatched to an exact method that use
 
 ### Pull requests and releases
 
-* Start each feature or fix on its own branch from the latest `main`.
-* Open draft pull requests targeting `main`; do not use `dev` as an integration branch.
-* Rebase onto the latest `main` before opening a pull request when explicitly authorized to rebase.
-* Use conventional commit style for pull request titles.
-* Describe the problem, solution, and validation concisely.
-* Disclose substantial agent-generated changes in the pull request description.
-* Follow `CONTRIBUTING.md` for CI and release preparation.
-* Release version changes and `.github/release-notes/vX.Y.Z.md` go through a pull request into `main` before tagging.
+* Follow `CONTRIBUTING.md` for branches, pull requests, CI and releases.
+* Open pull requests as drafts.
+* Rebase onto the latest `main` only when explicitly authorized.
 
 ### Git commits
 

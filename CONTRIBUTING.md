@@ -14,7 +14,6 @@ Then load the package with `julia --project=.` and `using BenderWu`.
 
 Start each feature or fix from the latest `main` on its own branch.
 Open a draft pull request targeting `main` and mark it ready when the change is complete.
-The `dev` branch is retired from the development workflow.
 
 ```bash
 git fetch origin
