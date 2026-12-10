@@ -295,9 +295,15 @@ end
     end
 
     @testset "epoly_taylor_derivatives" begin
-        # ds[k] = k! · c_k; k ≥ 20 switches to BigInt factorials.
-        epoly = [big(c)//1 for c in 1:22]
-        @test epoly_taylor_derivatives(epoly) == [factorial(big(k)) * (k + 1) for k in 1:21]
+        # ds[k] = k! · c_k, with k! > typemax(Int64) from k = 21 on.
+        expected = [factorial(big(k)) * (k + 1) for k in 1:22]
+        for epoly in ([big(c)//1 for c in 1:23], BigFloat.(1:23), Float64.(1:23))
+            ds = epoly_taylor_derivatives(epoly)
+            @test ds isa typeof(epoly)
+            @test ds == eltype(epoly).(expected)
+        end
+        # The output type comes from all coefficients, not just the first.
+        @test epoly_taylor_derivatives(Real[1, 0.5]) == [0.5]
         @test_throws ArgumentError epoly_taylor_derivatives(Float64[])
     end
 
