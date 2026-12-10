@@ -176,6 +176,7 @@ end
             @test size(Akl) == (13, 5)
             @test eltype(Akl) == eltype(p.vcoeffs)
             @test Akl[1, 1] == -1//2   # Hermite-like zeroth-order column for ν = 2
+            @test all(Akl[k+1, l+1] == A_kl(p, 2, k, l) for k in 0:12, l in 0:4)
             ε = energy_coeffs(p, 2, 4)
             @test eltype(ε) == eltype(p.vcoeffs)
             @test ε == [ε_l(p, 2, l) for l in 0:4]

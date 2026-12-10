@@ -12,7 +12,7 @@ Julia implementation of the **Bender-Wu method** for perturbative energy levels 
 ## Key Abstractions
 
 - **`Potential{T}`** — immutable polynomial potential; `vcoeffs[n]` is the coefficient of $x^{n+1}$, e.g. `Potential([0.5, 0.0, 1.0])` for $V = \frac{1}{2}x^2 + x^4$. The element type (`Float64`, `BigFloat` or exact `Rational{BigInt}`) sets the output type. Its docstring is the reference for validation, type normalization and `BigFloat` context binding.
-- **`ν`** — quantum number (0-based level). **`l`** — Bender-Wu order, the power of $g$; odd orders vanish.
+- **`ν`** — quantum number (0-based level). **`l`** — Bender-Wu order, the power of $g$; odd energy orders vanish, odd wave-function orders need not.
 - `fill_Akl!` is the iterative solver. `A_kl`, `ε_l`, `eigenstate_coeffs` and `energy_coeffs` allocate and call it; `find_epoly` returns the coefficients of ε_l as a polynomial in ν.
 
 ## Running and Testing
