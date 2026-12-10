@@ -656,18 +656,20 @@ Return the derivatives of the energy polynomial `epoly` evaluated at ν = 0.
 Given `epoly = [c_0, c_1, …, c_n]` representing the polynomial ∑ c_k · ν^k,
 the k-th output element (1-indexed) is k! · c_k, i.e. the k-th derivative of
 the polynomial at ν = 0. Output length is `length(epoly) - 1` (the constant
-term c_0 is not a derivative).
+term c_0 is not a derivative). The output element type is the promoted type
+of all coefficients, so `Float64`, `BigFloat` and `Rational{BigInt}` inputs
+keep their type.
 """
 function epoly_taylor_derivatives(epoly)
     isempty(epoly) && throw(ArgumentError("epoly must be non-empty"))
-    T = typeof(epoly[1])
-    ds = Array{T}(undef, length(epoly)-1)
-    for k in 1:length(epoly)-1
-        # factorial(20) fits in Int64 but factorial(21) overflows — switch to
-        # BigInt at the threshold to avoid OverflowError while keeping the
-        # cheap path for typical (small-order) inputs.
-        fact_k = k < 20 ? factorial(k) : factorial(big(k))
-        ds[k] = fact_k * epoly[k+1]
+    T = mapreduce(typeof, promote_type, epoly)
+    ds = Vector{T}(undef, length(epoly)-1)
+    # Accumulate k! as a BigInt so it never overflows, and convert it to T
+    # before multiplying, so the product never depends on BigFloat precision.
+    fact = big(1)
+    for k in eachindex(ds)
+        fact *= k
+        ds[k] = T(fact) * epoly[k+1]
     end
     return ds
 end
