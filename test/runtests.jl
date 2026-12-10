@@ -142,8 +142,9 @@ end
     end
 
     @testset "Solver entry points agree" begin
-        # One potential per order step d: harmonic (0), cubic+quartic (1),
-        # quartic (2), quintic (3), sextic (4), sextic+octic (2 from {4, 6}).
+        # One potential per gcd d of the active indices: harmonic (0),
+        # cubic+quartic (1), quartic (2), quintic (3), sextic (4),
+        # sextic+octic (2 from {4, 6}).
         # For quartic+nonic the degree bound drops from 12 to 9 between
         # orders 6 and 7 (before adding ν), and orders 1, 3 and 5 vanish.
         # Buffers are pre-filled with junk, so skipped cells must be reset to
