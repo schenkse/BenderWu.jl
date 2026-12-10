@@ -34,7 +34,7 @@ Pkg.add(url="https://github.com/schenkse/BenderWu.jl", rev="stable")
 ```
 
 The `stable` branch follows the latest release, and `Pkg.update()` moves you to each new one.
-To stay on a single release, pass its tag instead, for example `rev="v1.2.1"`.
+To stay on a single release, pass its tag instead, for example `rev="v1.3.0"`.
 BenderWu.jl needs Julia 1.10 or later and has no dependencies.
 
 ## Conventions
