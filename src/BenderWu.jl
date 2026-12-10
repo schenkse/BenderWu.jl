@@ -245,15 +245,15 @@ end
 
 @inline function _akl_update(getA::FA, getε::FE, pot, ν, k, l) where {FA, FE}
     Akl = _derivative_term(getA, k, l)
-    # When k > ν and l > 0, the n == l term would call ε_l(ν, l), which itself
-    # depends on A(ν+2, l) — still being computed in the recursive path. The
-    # term vanishes anyway since A(k, 0) = 0 for k > ν, so omitting it is both
-    # correct and circular-call-safe.
-    n_eps_max = (k > ν && l > 0) ? l - 1 : l
     # Energy orders must be even and divisible by the order step.
     step = lcm(2, max(1, pot._order_step))
-    for n in step:step:n_eps_max
-        Akl += 2 * getε(n) * getA(k, l-n)
+    for n in step:step:l
+        # Skip vanishing terms, so an overflowing ε_n cannot enter as Inf * 0.
+        # For k > ν this also skips n == l: A(k, 0) = 0 there, and ε_l itself
+        # depends on A(ν+2, l), still being computed in the recursive path.
+        A = getA(k, l-n)
+        iszero(A) && continue
+        Akl += 2 * getε(n) * A
     end
     Akl = _add_potential_terms(Akl, getA, pot._active_orders,
                                (i, n) -> -2 * pot.vcoeffs[n+1], k, l)
