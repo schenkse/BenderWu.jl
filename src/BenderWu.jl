@@ -5,7 +5,7 @@ module BenderWu
 
 export Potential, clear_cache!
 export max_k, A_kl, ε_l
-export initialize_Akl_eps, fill_Akl!, eigenstate_coeffs
+export initialize_Akl_eps, fill_Akl!, eigenstate_coeffs, energy_coeffs
 export find_epoly, epoly_taylor_derivatives, evaluate_epoly
 
 """
@@ -24,9 +24,6 @@ positional convention is awkward — e.g. potentials with widely separated terms
 `Potential([2 => 0.5, 4 => 1.0])` is equivalent to `Potential([0.5, 0.0, 1.0])`.
 Powers must be ≥ 2; duplicate powers are summed.
 
-Carries its own memoization caches, which are GC-managed — create one instance
-per potential and reuse it across calls.
-
 Coefficients must be real and finite, and ω = √(2·vcoeffs[1]) must be finite.
 The element type must be concrete: abstract eltypes such as `Real[…]` or
 `Rational[…]` throw an `ArgumentError`. It is normalized on construction:
@@ -39,22 +36,26 @@ The element type must be concrete: abstract eltypes such as `Real[…]` or
 - Other real types (`Float64`, `BigFloat`, `Rational{BigInt}`, …) are kept.
 
 The constructor copies `vcoeffs`, so later changes to the caller's vector do
-not affect the potential. Treat `pot.vcoeffs` as read-only: caches are keyed
-on these coefficients, and in-place changes would silently invalidate every
-cached value. Construct a new `Potential` for a different polynomial.
+not affect the potential. Treat `pot.vcoeffs` as read-only: `ω` and the
+support data are derived from it on construction. Construct a new `Potential`
+for a different polynomial.
 
 A `BigFloat` potential is bound to the precision and rounding mode active when
-it was constructed: `ω`, cached values and new computations all use that
-context. Calling `A_kl`, `ε_l`, `fill_Akl!` or `find_epoly` under a different
-`precision(BigFloat)` or `rounding(BigFloat)` throws an `ArgumentError`. To get
-more digits, construct a new `Potential` inside `setprecision(n) do … end`.
+it was constructed: `ω` and all computations use that context. Calling `A_kl`,
+`ε_l`, `fill_Akl!` or `find_epoly` under a different `precision(BigFloat)` or
+`rounding(BigFloat)` throws an `ArgumentError`. To get more digits, construct a
+new `Potential` inside `setprecision(n) do … end`.
 Start from exact values: `BigFloat(0.1)` carries the rounding error of the
 `Float64` literal, while `BigFloat(1//10)` is correct at the working precision.
 
 Fields prefixed with an underscore are internal implementation details.
 
-Cache access is guarded by a `ReentrantLock`, so a single `Potential` may be
-shared safely across threads.
+A `Potential` holds no mutable state, so it may be shared across threads.
+On Julia 1.10, `setprecision` and `setrounding` blocks change the `BigFloat`
+context of every task. Avoid them while other tasks query `BigFloat`
+potentials: a query that starts inside such a block throws, and one already
+running can silently continue at the new precision. Recent versions such as
+1.13 keep these blocks local to their task.
 
 # Example
 ```julia
@@ -69,9 +70,6 @@ struct Potential{T}
     ω::T
     _active_orders::Vector{Int}
     _order_step::Int
-    _Akl_cache::Dict{Tuple{Int,Int,Int}, T}
-    _εl_cache::Dict{Tuple{Int,Int}, T}
-    _cache_lock::ReentrantLock
     _context::Union{Nothing, Tuple{Int, RoundingMode}}
 end
 
@@ -89,7 +87,7 @@ function Potential(vcoeffs::AbstractVector{T}) where T
         "Convert first, e.g. float.(v) or Rational{BigInt}.(v)"))
     isempty(vcoeffs) && throw(ArgumentError("vcoeffs must be non-empty"))
     # Always copy, so the potential owns its coefficients and caller-side
-    # mutation cannot desynchronize them from the caches and ω.
+    # mutation cannot desynchronize them from ω.
     S = _coeff_type(T)
     vc = collect(S, vcoeffs)
     # Catches Inf, NaN, and zero-denominator rationals such as 1//0.
@@ -97,7 +95,7 @@ function Potential(vcoeffs::AbstractVector{T}) where T
         "vcoeffs must be finite; got $vc"))
     # Bender-Wu requires a positive harmonic baseline ω = √(2·vcoeffs[1]).
     # vcoeffs[1] ≤ 0 either makes ω complex (negative) or zero (which would
-    # cause division-by-zero in the recursion below).
+    # cause division-by-zero in the recurrence).
     vc[1] > zero(S) || throw(ArgumentError(
         "vcoeffs[1] (coefficient of x²) must be strictly positive; got $(vc[1])"))
     ω = _compute_ω(vc[1])
@@ -110,9 +108,6 @@ function Potential(vcoeffs::AbstractVector{T}) where T
         ω,
         active_orders,
         foldl(gcd, active_orders; init=0),
-        Dict{Tuple{Int,Int,Int}, S}(),
-        Dict{Tuple{Int,Int}, S}(),
-        ReentrantLock(),
         _numeric_context(S),
     )
 end
@@ -138,19 +133,16 @@ function Potential(pairs::AbstractVector{<:Pair{<:Integer,T}}) where T
     return Potential(vc)
 end
 
+# Print a concise summary with only the coefficients; the other fields derive from them.
+Base.show(io::IO, pot::Potential) = print(io, "Potential(", pot.vcoeffs, ")")
+
 """
     clear_cache!(pot)
 
-Empty the memoization caches inside `pot` and return `pot`. Useful when
-sweeping over many `(ν, l)` values and you want to bound resident memory
-between batches. Clearing does not rebind a `BigFloat` potential to the
-current precision; construct a new `Potential` for that.
+Deprecated no-op that returns `pot`. Potentials hold no caches since v1.3.
 """
 function clear_cache!(pot::Potential)
-    lock(pot._cache_lock) do
-        empty!(pot._Akl_cache)
-        empty!(pot._εl_cache)
-    end
+    Base.depwarn("clear_cache! is deprecated and does nothing: potentials no longer cache results.", :clear_cache!)
     return pot
 end
 
@@ -228,7 +220,7 @@ _numeric_context(::Type) = nothing
 _numeric_context(::Type{BigFloat}) = (precision(BigFloat), rounding(BigFloat))
 
 # Throw if `pot` is used under a different numeric context than it was
-# constructed in, so cached values and ω never mix precisions.
+# constructed in, so ω and new arithmetic never mix precisions.
 function _check_context(pot::Potential{T}) where T
     ctx = _numeric_context(T)
     ctx == pot._context && return nothing
@@ -236,28 +228,6 @@ function _check_context(pot::Potential{T}) where T
         "Potential{$T} was constructed with (precision, rounding) = " *
         "$(pot._context) but is used with $ctx. Construct a new Potential " *
         "under the target precision, ideally from exact inputs."))
-end
-
-# The two solvers share the derivative, potential and energy updates.
-# Their convolution loops use the support information available to each path.
-
-@inline _derivative_term(getA, k, l) = (k+2) * (k+1) * getA(k+2, l)
-
-@inline function _akl_update(getA::FA, getε::FE, pot, ν, k, l) where {FA, FE}
-    Akl = _derivative_term(getA, k, l)
-    # Energy orders must be even and divisible by the order step.
-    step = lcm(2, max(1, pot._order_step))
-    for n in step:step:l
-        # Skip vanishing terms, so an overflowing ε_n cannot enter as Inf * 0.
-        # For k > ν this also skips n == l: A(k, 0) = 0 there, and ε_l itself
-        # depends on A(ν+2, l), still being computed in the recursive path.
-        A = getA(k, l-n)
-        iszero(A) && continue
-        Akl += 2 * getε(n) * A
-    end
-    Akl = _add_potential_terms(Akl, getA, pot._active_orders,
-                               (i, n) -> -2 * pot.vcoeffs[n+1], k, l)
-    return Akl / (2 * pot.ω * (k - ν))
 end
 
 @inline function _add_potential_terms(value, getA::FA, active_orders, weight::FW, k, l) where {FA, FW}
@@ -282,8 +252,8 @@ Return the wave function expansion coefficient A_{k,l}^(ν).
 The ν-th perturbed eigenstate is expanded as ψ_ν(x) = e^{-ω x² / 2}·∑_l g^l ∑_k
 A_{k,l}^(ν) · x^k, so A_{k,l}^(ν) is the coefficient of the monomial x^k at
 perturbation order `l` (see [`eigenstate_coeffs`](@ref) for the full table).
-They satisfy a recursive relation coupling different orders and indices;
-results are cached inside `pot`.
+Each call solves the recurrence through order `l`; to read many coefficients,
+call [`eigenstate_coeffs`](@ref) once.
 
 Throws `ArgumentError` for negative `ν`. Negative `k` and `l` are valid
 boundary arguments of the recurrence.
@@ -296,22 +266,12 @@ Boundary conditions:
 function A_kl(pot::Potential{T}, ν::Int, k::Int, l::Int) where T
     _check_context(pot)
     _check_level(ν)
-    lock(pot._cache_lock) do
-        _cached_A_kl(pot, ν, k, l)
-    end
-end
-
-# Internal calls use the lock and numeric context already checked by the caller.
-function _cached_A_kl(pot::Potential{T}, ν, k, l) where T
+    # Answer structural zeros and the normalisation without solving.
     (k < 0 || l < 0 || isodd(k+l+ν)) && return zero(T)
     k == ν && return iszero(l) ? one(T) : zero(T)
     l > 0 && !_possible_order(pot, l) && return zero(T)
     k > _max_k(pot, ν, l) && return zero(T)
-
-    get!(pot._Akl_cache, (ν, k, l)) do
-        _akl_update((kk, ll) -> _cached_A_kl(pot, ν, kk, ll),
-                    n -> _cached_ε_l(pot, ν, n), pot, ν, k, l)
-    end
+    return eigenstate_coeffs(pot, ν, l)[k+1, l+1]
 end
 
 """
@@ -321,8 +281,8 @@ Return the perturbative energy correction ε_l^(ν) for quantum number `ν` at
 perturbation order `l`.
 
 Odd orders vanish identically. Order l=0 returns the unperturbed harmonic
-energy ω·(ν + 1/2), where ω = √(2·vcoeffs[1]). Results for even orders are
-cached inside `pot`. Throws `ArgumentError` for negative `ν` or `l`.
+energy ω·(ν + 1/2), where ω = √(2·vcoeffs[1]). Each call solves the
+recurrence through order `l`. Throws `ArgumentError` for negative `ν` or `l`.
 
 # `l` is the BW recursion index, not the physical perturbation order
 
@@ -348,24 +308,15 @@ pot = Potential([1//2, 0//1, 0//1, 0//1, 1//1, 0//1, 1//1])
 ```
 
 See the "Conventions" section of the README for worked examples. To get many
-orders at fixed ν, [`fill_Akl!`](@ref) is much faster than calling `ε_l` per order.
+orders at fixed ν, call [`energy_coeffs`](@ref) once rather than `ε_l` per order.
 """
 function ε_l(pot::Potential{T}, ν::Int, l::Int) where T
     _check_context(pot)
     _check_level(ν)
     _check_order(l)
-    lock(pot._cache_lock) do
-        _cached_ε_l(pot, ν, l)
-    end
-end
-
-function _cached_ε_l(pot::Potential{T}, ν, l) where T
     iszero(l) && return pot.ω * (ν + one(T)/2)
     (isodd(l) || !_possible_order(pot, l)) && return zero(T)
-
-    get!(pot._εl_cache, (ν, l)) do
-        _eps_update((kk, ll) -> _cached_A_kl(pot, ν, kk, ll), pot, ν, l)
-    end
+    return energy_coeffs(pot, ν, l)[l+1]
 end
 
 # Minimum buffer size `(rows, cols)` for the iterative solver at quantum number
@@ -404,8 +355,7 @@ end
 Fill pre-allocated arrays `Akl` and `ε` in-place with wave function coefficients
 and energy corrections up to perturbation order `maxorder` for quantum number `ν`.
 
-This is a non-recursive, type-stable alternative to the cached `A_kl`/`ε_l`
-functions. Each order `l` is computed in three steps:
+Each order `l` is computed in three steps:
 
 1. Compute `Akl[k, l]` for k > ν (descending from K_l^(ν))
 2. Compute `ε[l]` from the boundary condition at k = ν
@@ -477,7 +427,7 @@ end
 _energy_buffer(T, cols) = Vector{typeof(2 * zero(T))}(undef, cols)
 
 @inline function _iterative_A_kl(getA::FA, twice_ε, pot, plan, denominator, ν, k, l) where {FA}
-    value = _derivative_term(getA, k, l)
+    value = (k+2) * (k+1) * getA(k+2, l)
     limit = k > ν ? l - plan.first_order[k-ν+1] : l
     for n in plan.energy_orders
         n > limit && break
@@ -561,6 +511,26 @@ function eigenstate_coeffs(pot::Potential, ν::Int, l::Int)
 end
 
 """
+    energy_coeffs(pot, ν, maxorder)
+
+Return the energy corrections ε_l^(ν) for l = 0, …, `maxorder` as a vector, with
+ε_l in entry `l+1`, from a single solve. Entry `l+1` equals
+[`ε_l`](@ref)`(pot, ν, l)`, and odd orders are zero. Element type matches
+`eltype(pot.vcoeffs)`. Throws `ArgumentError` for negative `ν` or `maxorder`.
+
+# Example
+```julia
+pot = Potential([1//2, 0//1, 1//1])   # V = x²/2 + x⁴
+energy_coeffs(pot, 0, 4)              # Rational{BigInt}[1//2, 0, 3//4, 0, -21//8]
+```
+"""
+function energy_coeffs(pot::Potential, ν::Int, maxorder::Int)
+    Akl, ε = initialize_Akl_eps(pot, ν, maxorder)
+    fill_Akl!(Akl, ε, pot, ν, maxorder)
+    return ε
+end
+
+"""
     find_epoly(pot, order; threaded=false)
 
 Return the coefficients of the energy polynomial ε^(order)(ν) at perturbation
@@ -573,9 +543,9 @@ as there are coefficients. Divided differences and conversion to monomial
 coefficients take O(n²) arithmetic operations and are exact for rational
 potentials.
 
-Sampling uses the iterative solver with a reused buffer and leaves the
-potential's recursive caches alone. Pass `threaded=true` to sample levels
-concurrently with one work buffer per worker, up to the number of Julia threads.
+Sampling uses the iterative solver with a reused buffer. Pass `threaded=true`
+to sample levels concurrently with one work buffer per worker, up to the
+number of Julia threads.
 
 Returns a zero vector for odd orders and for even orders that cannot be
 formed from the potential's active perturbation indices.
@@ -596,7 +566,7 @@ increases, especially for potentials containing odd powers. For
 
 A `BigFloat` potential is bound to its construction precision and rounding
 mode, at every `order`. After changing either, build a new `Potential` inside
-the target context. Calling [`clear_cache!`](@ref) does not change this binding.
+the target context.
 
 # Example
 ```julia
